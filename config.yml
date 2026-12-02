@@ -154,7 +154,7 @@ challenge:                                # Incoming challenges.
   variants:                               # Chess variants to accept (https://lichess.org/variant).
     - standard
     - chess960
-#   - fromPosition
+    - fromPosition
 #   - antichess
 #   - atomic
 #   - crazyhouse
