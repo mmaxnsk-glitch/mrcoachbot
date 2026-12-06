@@ -92,6 +92,15 @@ class Game:
                     self.takeback_count += 1
                 continue
 
+            if not chatter.opening_roasted and "opening" in event:
+                opening_name = event["opening"]["name"]
+                # Ждем 6 полуходов (3 хода), чтобы дебют точно определился
+                if event["opening"]["ply"] >= 6:
+                    # Работает только в Casual, чтобы не забанили
+                    if not info.rated and info.tournament_id is None:
+                        await chatter.comment_on_opening(opening_name, "player")
+                    chatter.opening_roasted = True
+                    
             has_updated = lichess_game.update(event)
 
             if event["status"] != "started":
