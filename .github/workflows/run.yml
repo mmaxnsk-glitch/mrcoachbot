@@ -63,6 +63,21 @@ jobs:
       - name: Setup Engines
         run: |
           chmod +x engines/stockfish
+          chmod +x engines/fairy-stockfish_x86-64-bmi2
+
+      - name: Download NNUE files
+        run: |
+          mkdir -p engines
+          echo "Downloading neural networks for Fairy-Stockfish..."
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/nn-46832cfbead3.nnue
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/3check-cb5f517c228b.nnue
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/antichess-dd3cbe53cd4e.nnue
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/atomic-2cf13ff256cc.nnue
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/crazyhouse-8ebf84784ad2.nnue
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/horde-28173ddccabe.nnue
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/kingofthehill-978b8cd0e6a4.nnue
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/racingkings-636b95f085e3.nnue
+          echo "✅ NNUE files downloaded successfully!"
 
       - name: Inject Lichess Bot Token
         env:
