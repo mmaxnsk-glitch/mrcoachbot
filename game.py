@@ -116,10 +116,10 @@ class Game:
         if not lichess_game.game_info.rated and lichess_game.game_info.tournament_id is None:
             message_to_send = ""
             
-            # 1. Реакция на зевок (Blunder)
+            # 1. Реакция на зевок (Blunder/Mistake)
             if lichess_game.coach_message:
                 message_to_send = lichess_game.coach_message
-                if "Blunder" in message_to_send and random.random() < 0.5:
+                if ("Blunder" in message_to_send or "Mistake" in message_to_send) and random.random() < 0.5:
                     message_to_send += f" {random.choice(TROLL_MESSAGES)}"
             
             # 2. Реакция на шах
@@ -136,7 +136,7 @@ class Game:
             await self.api.send_move(self.game_id, lichess_move.uci_move, lichess_move.offer_draw)
             await chatter.print_eval()
         self.move_task = None
-
+        
     async def _abortion_task(self, lichess_game: LichessGame, chatter: Chatter, abortion_seconds: int) -> None:
         await asyncio.sleep(abortion_seconds)
 
