@@ -106,6 +106,13 @@ class Chatter:
 
         if chat_message.text.startswith("!"):
             await self._handle_command(chat_message, takeback_count, max_takebacks)
+            
+    async def print_eval(self) -> None:
+        if not self.game_info.increment_ms and self.lichess_game.own_time < 30.0:
+            return
+
+        for room in self.print_eval_rooms:
+            await self._send_last_message(room)
     async def send_greetings(self) -> None:
         if self.player_greeting:
             await self.api.send_chat_message(self.game_info.id_, "player", self.player_greeting)
