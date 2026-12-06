@@ -79,6 +79,9 @@ class Chatter:
             if chat_message.room == "player":
                 print(chat_message.text)
             return
+            
+        if chat_message.username == self.username:
+            return
 
         if chat_message.username != self.username:
             ml_print(f"{chat_message.username} ({chat_message.room}): ", chat_message.text)
