@@ -248,7 +248,6 @@ class GameManager:
         game = self.tasks.pop(task)
 
         # --- ОЧИСТКА SKILL LEVEL ---
-        # Если игра завершилась, удаляем её уровень из словаря и сохраняем файл
         if game.game_id in self.skill_levels:
             del self.skill_levels[game.game_id]
             self._save_skill_levels()
