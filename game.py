@@ -4,7 +4,7 @@ from typing import Any
 
 from api import API
 from botli_dataclasses import GameInformation
-from chatter import Chatter, TROLL_MESSAGES, OPENING_MOVES
+from chatter import Chatter, TROLL_MESSAGES, OPENING_ROASTS
 from config import Config
 from lichess_game import LichessGame
 
