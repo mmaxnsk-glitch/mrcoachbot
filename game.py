@@ -99,6 +99,7 @@ class Game:
                     self.move_task.cancel()
 
                 self._print_result_message(event, lichess_game, info)
+                await chatter.send_game_report()
                 await chatter.send_goodbyes()
                 break
 
