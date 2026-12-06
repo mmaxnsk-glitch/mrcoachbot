@@ -75,7 +75,7 @@ jobs:
           wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/atomic-2cf13ff256cc.nnue
           wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/crazyhouse-8ebf84784ad2.nnue
           wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/horde-28173ddccabe.nnue
-          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/kingofthehill-978b8cd0e6a4.nnue
+          wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/kingofthehill-978b86d0e6a4.nnue
           wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/racingkings-636b95f085e3.nnue
           echo "✅ NNUE files downloaded successfully!"
 
