@@ -233,10 +233,10 @@ messages:
   #   {cpu} to insert CPU information
   #   {ram} to insert RAM size
   # Any other words in curly braces will be removed.
-  greeting: "Hey, {opponent}! I'm {me} and I'm running {engine}. Good luck, type !help for a list of commands." # Message sent to the opponent at the beginning of a game.
-  goodbye: "Good game, see you next time. :)"                                             # Message sent to the opponent after the end of a game.
-  greeting_spectators: "Hey, I'm {me} and I'm running {engine}. Type !help for a list of commands." # Message sent to the spectators at the beginning of a game.
-  goodbye_spectators: "Thanks for watching! :)"                                           # Message sent to the spectators after the end of a game.
+  greeting: "Welcome {opponent}! I adapt to your rating. Want me to go easy? Type !skilllevel 0 (Casual only). Scared? Type !help." # Message sent to the opponent at the beginning of a game.
+  goodbye: "Game over. Check the report above to see how badly you blundered. Run it back anytime."                                             # Message sent to the opponent after the end of a game.
+  greeting_spectators: "Welcome! I'm {me}. Grab some popcorn and watch me coach (or roast) {opponent}. Type !help for commands." # Message sent to the spectators at the beginning of a game.
+  goodbye_spectators: "Hope you enjoyed the show. Type !pv if you want to see the line I was going to destroy them with. Goodbye!"                                           # Message sent to the spectators after the end of a game.
 
 whitelist:                                # List of users whose challenges are always accepted.
 # - Username1
