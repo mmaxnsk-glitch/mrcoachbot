@@ -4,7 +4,7 @@ from typing import Any
 
 from api import API
 from botli_dataclasses import GameInformation
-from chatter import Chatter, TROLL_MESSAGES, OPENING_ROASTS
+from chatter import Chatter, TROLL_MESSAGES, OPENING_MOVES
 from config import Config
 from lichess_game import LichessGame
 
@@ -92,14 +92,17 @@ class Game:
                     self.takeback_count += 1
                 continue
 
-            if not chatter.opening_roasted and "opening" in event:
-                opening_name = event["opening"]["name"]
-                # Ждем 6 полуходов (3 хода), чтобы дебют точно определился
-                if event["opening"]["ply"] >= 6:
-                    # Работает только в Casual, чтобы не забанили
-                    if not info.rated and info.tournament_id is None:
-                        await chatter.comment_on_opening(opening_name, "player")
-                    chatter.opening_roasted = True
+            if not chatter.opening_roasted and len(lichess_game.board.move_stack) >= 2:
+                # Получаем строку из ходов (например, "e2e4 c7c5")
+                moves_str = " ".join(m.uci() for m in lichess_game.board.move_stack)
+                
+                # Ищем совпадение в нашем словаре
+                for move_seq, opening_key in OPENING_MOVES.items():
+                    if moves_str.startswith(move_seq):
+                        if not info.rated and info.tournament_id is None:
+                            await chatter.comment_on_opening(opening_key, "player")
+                        chatter.opening_roasted = True
+                        break
                     
             has_updated = lichess_game.update(event)
 
