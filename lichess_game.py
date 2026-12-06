@@ -74,12 +74,7 @@ class LichessGame:
 
     @classmethod
     async def acreate(
-        cls,
-        api: API,
-        config: Config,
-        username: str,
-        game_info: GameInformation,
-        skill_level: int | None = None,
+        cls, api: API, config: Config, username: str, game_info: GameInformation, skill_level: int | None = None,
     ) -> "LichessGame":
         board = cls._get_board(game_info)
         is_white = game_info.white_name == username
@@ -90,11 +85,48 @@ class LichessGame:
             syzygy_config,
             game_info.black_opponent if is_white else game_info.white_opponent,
         )
+
+        # --- АВТОМАТИЧЕСКИЙ ПОДБОР УРОВНЯ ---
+        if skill_level is None and not game_info.rated and game_info.tournament_id is None:
+            opponent = game_info.black_opponent if is_white else game_info.white_opponent
+            opp_rating = opponent.rating
+            
+            if opp_rating is not None:
+                is_provisional = getattr(opponent, "provisional", False)
+                base_rating = opp_rating + 200 if is_provisional else opp_rating
+                
+                speed = game_info.speed
+                if speed == "bullet":
+                    tc_penalty = 300
+                elif speed == "blitz":
+                    tc_penalty = 150
+                else:
+                    tc_penalty = 0
+                
+                platform_leeway = 250
+                effective_rating = max(0, base_rating - tc_penalty - platform_leeway)
+                
+                if effective_rating < 800: skill_level = 0
+                elif effective_rating < 1000: skill_level = 2
+                elif effective_rating < 1200: skill_level = 4
+                elif effective_rating < 1400: skill_level = 6
+                elif effective_rating < 1600: skill_level = 8
+                elif effective_rating < 1800: skill_level = 10
+                elif effective_rating < 2000: skill_level = 12
+                elif effective_rating < 2200: skill_level = 14
+                elif effective_rating < 2400: skill_level = 16
+                elif effective_rating < 2600: skill_level = 18
+                else: skill_level = 19
+                
+                prov_str = " (Prov)" if is_provisional else ""
+                print(f"Auto-skill: {speed.capitalize()} game. Lichess {opp_rating}{prov_str} -> Effective Elo: {effective_rating} -> Skill Level {skill_level}")
+        # -----------------------------------------------------
+
         instance = cls(api, config, username, game_info, board, syzygy_config, engine_key, engine)
         if skill_level is not None:
             await instance.set_skill_level(skill_level)
         return instance
-
+        
     @staticmethod
     def _get_board(game_info: GameInformation) -> chess.Board:
         if game_info.variant in {Variant.CHESS960, Variant.FROM_POSITION}:
@@ -173,10 +205,10 @@ class LichessGame:
         return ok
 
     async def make_move(self) -> LichessMove:
-        # ВОТ СЮДА ДОБАВЛЯЕМ ЭТУ СТРОКУ (сразу после объявления метода)
+        # Сбрасываем сообщение тренера в начале каждого хода
         self.coach_message = None 
         
-        # Если уровень слабый (0-10), полностью отключаем книги и базы данных
+        # Если уровень 10 или ниже, отключаем книги и базы (чтобы бот не читерил)
         use_books_and_bases = self.skill_level is None or self.skill_level > 10
 
         if use_books_and_bases:
@@ -194,28 +226,23 @@ class LichessGame:
                         self._resign(move_response.trusted_eval, move_response.is_lost),
                     )
 
-        # Идем к движку
+        # Идем к движку (Stockfish)
         move, info = await self.engine.make_move(self.board, *self.engine_times, self.skill_level)
 
         # --- ЛОГИКА ТРЕНЕРА ---
-        # (Здесь строки self.coach_message = None больше НЕТ, мы ее перенесли наверх)
         if "score" in info:
             new_score = info["score"].relative
-            
             if self.scores:
                 prev_score = self.scores[-1].relative
                 prev_cp = prev_score.score(mate_score=10000) if prev_score else 0
                 new_cp = new_score.score(mate_score=10000) if new_score else 0
                 
-                # Считаем разницу в сотых долях пешки
                 loss = new_cp - prev_cp 
                 
                 if loss >= 300:
                     self.coach_message = f"Blunder! You lost about {loss/100:.1f} pawns of advantage."
-                elif loss >= 100:
+                elif loss >= 150: 
                     self.coach_message = f"Mistake. You lost about {loss/100:.1f} pawns."
-                elif loss >= 50:
-                    self.coach_message = f"Inaccuracy. You lost about {loss/100:.1f} pawns."
                 elif loss <= -300:
                     self.coach_message = "Brilliant move! You completely turned the tables!"
                 elif loss <= -100:
