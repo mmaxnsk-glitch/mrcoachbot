@@ -128,6 +128,44 @@ OPENING_ROASTS = {
     "beaver": "The Beaver Claw. Dam-building is probably more useful than this.",
     "rat": "The Rat Defense. Scurrying around the board looking for cheese.",
 }
+OPENING_MOVES = {
+    "e2e4 c7c5": "sicilian",
+    "e2e4 c7c6": "caro-kann",
+    "e2e4 e7e6": "french",
+    "e2e4 e7e5 g1f3 b8c6 f1b5": "ruy lopez",
+    "e2e4 e7e5 g1f3 b8c6 f1c4": "italian",
+    "e2e4 e7e5 g1f3 b8c6 d2d4": "scotch",
+    "e2e4 e7e5 g1f3 g8f6": "petrov",
+    "e2e4 e7e5 f2f4": "king's gambit",
+    "e2e4 e7e5 b1c3": "vienna",
+    "e2e4 e7e5 g1f3 d7d6": "philidor",
+    "e2e4 d7d5": "scandinavian",
+    "e2e4 d7d6": "pirc",
+    "e2e4 g8f6": "alekhine",
+    "d2d4 d7d5 c2c4": "queen's gambit",
+    "d2d4 d7d5 c1f4": "london",
+    "d2d4 g8f6 c2c4 g7g6": "king's indian",
+    "d2d4 g8f6 c2c4 e7e6 b1c3 f8b4": "nimzo-indian",
+    "d2d4 g8f6 c2c4 g7g6 b1c3 d7d5": "grunfeld",
+    "d2d4 c7c5 d4d5": "benoni",
+    "d2d4 c7c5 d4d5 e7e6 c2c4 b7b5": "benko",
+    "d2d4 f7f5": "dutch",
+    "d2d4 g8f6 c1g5": "trompowsky",
+    "d2d4 d7d5 e2e3": "colle",
+    "c2c4": "english",
+    "g1f3": "reti",
+    "b2b4": "sokolsky",
+    "b2b3": "orangutan",
+    "g2g4": "grob",
+    "f2f3": "barnes",
+    "h2h3": "clemenz",
+    "h2h4": "desprez",
+    "a2a4": "ware",
+    "b1c3": "nimzowitsch",
+    "e2e3": "vant kruijs",
+    "d2d3": "mieses",
+    "e2e4 e7e5 g1f3 b8c6": "four knights",
+}
 
 
 class Chatter:
@@ -201,12 +239,11 @@ class Chatter:
         for room in self.print_eval_rooms:
             await self._send_last_message(room)
             
-    async def comment_on_opening(self, opening_name: str, room: str) -> None:
-        # Ищем ключевое слово из словаря в названии дебюта
-        for key, roast in OPENING_ROASTS.items():
-            if key in opening_name.lower():
-                await self.api.send_chat_message(self.game_info.id_, room, f"{roast}")
-                return
+    async def comment_on_opening(self, opening_key: str, room: str) -> None:
+        # Просто берем шутку по ключу напрямую
+        roast = OPENING_ROASTS.get(opening_key)
+        if roast:
+            await self.api.send_chat_message(self.game_info.id_, room, f"{roast}")
     
     async def send_game_report(self) -> None:
         # Собираем статистику в одну строчку (лимит Lichess - 140 символов)
