@@ -1,3 +1,4 @@
+import random
 import asyncio
 import os
 import subprocess
@@ -80,22 +81,40 @@ class Engine:
         self, board: chess.Board, white_time: float, black_time: float, increment: float, skill_level: int | None = None
     ) -> tuple[chess.Move, chess.engine.InfoDict]:
         
-        # НОВАЯ ЛОГИКА ДЛЯ СЛАБЫХ УРОВНЕЙ (0-10)
-        if skill_level is not None and skill_level <= 10:
-            if skill_level <= 2:
-                limit = chess.engine.Limit(depth=1, nodes=100)
-            elif skill_level <= 4:
-                limit = chess.engine.Limit(depth=2, nodes=500)
-            elif skill_level <= 6:
-                limit = chess.engine.Limit(depth=3, nodes=1500)
-            elif skill_level <= 8:
-                limit = chess.engine.Limit(depth=4, nodes=3000)
-            else: # 9 и 10
-                limit = chess.engine.Limit(depth=5, nodes=5000)
+        # Настройки для уровней от 0 до 19 (плавная человеческая шкала)
+        ENGINE_PROFILES = {
+            0:  {"depth": 1, "nodes": 30,   "random": 0.95},
+            1:  {"depth": 1, "nodes": 50,   "random": 0.80},
+            2:  {"depth": 1, "nodes": 100,  "random": 0.60},
+            3:  {"depth": 2, "nodes": 150,  "random": 0.40},
+            4:  {"depth": 2, "nodes": 200,  "random": 0.20},
+            5:  {"depth": 2, "nodes": 300,  "random": 0.10},
+            6:  {"depth": 3, "nodes": 400,  "random": 0.05},
+            7:  {"depth": 3, "nodes": 500,  "random": 0.00},
+            8:  {"depth": 4, "nodes": 800,  "random": 0.00},
+            9:  {"depth": 4, "nodes": 1500, "random": 0.00},
+            10: {"depth": 5, "nodes": 3000, "random": 0.00},
+            11: {"depth": 6, "nodes": 5000, "random": 0.00},
+            12: {"depth": 7, "nodes": 8000, "random": 0.00},
+            13: {"depth": 8, "nodes": None, "random": 0.00},
+            14: {"depth": 9, "nodes": None, "random": 0.00},
+            15: {"depth": 10, "nodes": None,"random": 0.00},
+            16: {"depth": 11, "nodes": None,"random": 0.00},
+            17: {"depth": 13, "nodes": None,"random": 0.00},
+            18: {"depth": 15, "nodes": None,"random": 0.00},
+            19: {"depth": 17, "nodes": None,"random": 0.00},
+        }
+
+        if skill_level is not None and skill_level < 20:
+            profile = ENGINE_PROFILES.get(skill_level, ENGINE_PROFILES[19])
             
+            if random.random() < profile["random"]:
+                move = random.choice(list(board.legal_moves))
+                return move, {}
+
+            limit = chess.engine.Limit(depth=profile["depth"], nodes=profile["nodes"])
             ponder = False
             
-        # Старая логика для начала игры или сильных уровней (11-20)
         elif len(board.move_stack) < 2:
             time_limit = 10.0 if self.opponent.is_engine else 5.0
             if self.limit_config.time:
@@ -142,8 +161,6 @@ class Engine:
 
 
     async def set_uci_option(self, name: str, value) -> bool:
-        """Меняет UCI-опцию у запущенного движка.
-        Возвращает True при успехе, False — если опция не поддерживается."""
         if name not in self.engine.options:
             print(f'UCI option "{name}" is not supported by the engine.')
             return False
