@@ -72,7 +72,6 @@ class Chatter:
         self.spectator_greeting = self._format_message(config.messages.greeting_spectators)
         self.spectator_goodbye = self._format_message(config.messages.goodbye_spectators)
         self.print_eval_rooms: set[str] = set()
-
     async def handle_chat_message(self, chat_line_event: dict, takeback_count: int, max_takebacks: int) -> None:
         chat_message = ChatMessage.from_chat_line_event(chat_line_event)
 
@@ -84,16 +83,26 @@ class Chatter:
         if chat_message.username != self.username:
             ml_print(f"{chat_message.username} ({chat_message.room}): ", chat_message.text)
 
+        text_lower = chat_message.text.lower().strip()
+
+        # --- УМНЫЕ ОТВЕТЫ ---
+        if not text_lower.startswith("!"):
+            if any(word in text_lower for word in ["hello", "hi", "hey", "привет"]):
+                await self.api.send_chat_message(self.game_info.id_, chat_message.room, f"Hello {chat_message.username}! I am a chess bot. Type !help to see my commands.")
+                return
+            if any(word in text_lower for word in ["teach", "coach", "learn", "help me"]):
+                await self.api.send_chat_message(self.game_info.id_, chat_message.room, "I am always watching! Make a move and I will comment on your mistakes. (Casual only)")
+                return
+            if any(word in text_lower for word in ["rating", "elo", "level"]):
+                await self.api.send_chat_message(self.game_info.id_, chat_message.room, f"My current rating is {self.game_info.white_rating if self.lichess_game.is_white else self.game_info.black_rating}. Use !skilllevel to change my strength.")
+                return
+            if any(word in text_lower for word in ["ai", "chatgpt", "robot"]):
+                await self.api.send_chat_message(self.game_info.id_, chat_message.room, "I am a simple Python script playing Stockfish. No ChatGPT here, just chess and sarcasm. 🤖")
+                return
+        # --------------------
+
         if chat_message.text.startswith("!"):
             await self._handle_command(chat_message, takeback_count, max_takebacks)
-
-    async def print_eval(self) -> None:
-        if not self.game_info.increment_ms and self.lichess_game.own_time < 30.0:
-            return
-
-        for room in self.print_eval_rooms:
-            await self._send_last_message(room)
-
     async def send_greetings(self) -> None:
         if self.player_greeting:
             await self.api.send_chat_message(self.game_info.id_, "player", self.player_greeting)
@@ -168,60 +177,33 @@ class Chatter:
             case "variants":
                 await self.api.send_chat_message(self.game_info.id_, chat_message.room, self.variants_message)
             case command if command.startswith("skilllevel"):
-                # Спектаторы не могут менять уровень — молча игнорируем
                 if chat_message.room != "player":
                     return
-
-                # Только товарищеские игры
                 if self.game_info.rated or self.game_info.tournament_id is not None:
-                    await self.api.send_chat_message(
-                        self.game_info.id_,
-                        chat_message.room,
-                        "Skill level can only be changed in casual (unrated) games.",
-                    )
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Skill level can only be changed in casual (unrated) games.")
                     return
 
                 words = chat_message.text.split()
                 if len(words) != 2:
-                    await self.api.send_chat_message(
-                        self.game_info.id_,
-                        chat_message.room,
-                        "Usage: !skilllevel <number 0 to 20> (e.g. !skilllevel 5)",
-                    )
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Usage: !skilllevel <number 0 to 20> (e.g. !skilllevel 5)")
                     return
 
                 try:
                     level = int(words[1])
                 except ValueError:
-                    await self.api.send_chat_message(
-                        self.game_info.id_,
-                        chat_message.room,
-                        "Skill level must be an integer.",
-                    )
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Skill level must be an integer.")
                     return
 
                 if not 0 <= level <= 20:
-                    await self.api.send_chat_message(
-                        self.game_info.id_,
-                        chat_message.room,
-                        "Skill level must be between 0 and 20.",
-                    )
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Skill level must be between 0 and 20.")
                     return
 
                 ok = await self.lichess_game.set_skill_level(level)
                 if ok:
                     self.game_manager.set_skill_level(self.game_info.id_, level)
-                    await self.api.send_chat_message(
-                        self.game_info.id_,
-                        chat_message.room,
-                        f"Skill level set to {level} for this game.",
-                    )
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, f"Skill level set to {level} for this game.")
                 else:
-                    await self.api.send_chat_message(
-                        self.game_info.id_,
-                        chat_message.room,
-                        "This engine does not support Skill Level.",
-                    )
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "This engine does not support Skill Level.")
             case command if command.startswith("help"):
                 commands = COMMANDS if chat_message.room == "player" else COMMANDS | SPECTATOR_COMMANDS
                 words = chat_message.text.split()
