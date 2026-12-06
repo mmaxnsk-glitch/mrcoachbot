@@ -45,8 +45,7 @@ TROLL_MESSAGES = [
     "Shall I fetch the resignation form for you?",
 ]
 OPENING_ROASTS = {
-    # --- Королевские и ферзевые пешки ---
-    "london": "Ah, the London System. The beige sweater of chess openings.",
+    # --- Классика (e4) ---
     "italian": "The Italian Game. Ah, the 'I learned chess 3 days ago' special.",
     "ruy lopez": "The Ruy Lopez. Let's spend 20 moves just maneuvering the bishop to b3.",
     "spanish": "The Spanish. The most polite way to avoid a real fight.",
@@ -57,7 +56,7 @@ OPENING_ROASTS = {
     "petrov": "The Petrov Defense. 'I'll copy you until the game dies.'",
     "philidor": "The Philidor. For those who find the French Defense too exciting.",
     
-    # --- Сицилианка и защиты на e4 ---
+    # --- Сицилианка и защиты (e4) ---
     "sicilian": "Sicilian Defense. The only opening where you lose on move 2 but win on move 30.",
     "alapin": "The Alapin Sicilian. For when you want to play the Sicilian but hate fun.",
     "dragon": "The Dragon. Ah, the 'I watched a 4-hour video on this and forgot it by move 8' system.",
@@ -69,49 +68,29 @@ OPENING_ROASTS = {
     "alekhine": "Alekhine's Defense. 'I will move my knight around the board like a headless chicken.'",
     "pirc": "The Pirc Defense. The 'I hope my opponent doesn't know the theory' defense.",
     "modern": "The Modern Defense. 'I'll let them push all their pawns and hope for a miracle.'",
-    "nimzowitsch": "The Nimzowitsch. Overprotection: the opening.",
     
-    # --- Ферзевый фланг ---
+    # --- Ферзевый фланг (d4) ---
+    "london": "Ah, the London System. The beige sweater of chess openings.",
     "queen's gambit": "Queen's Gambit. Did you watch the Netflix show and think you're Beth Harmon?",
     "slav": "The Slav. The French Defense's slightly more aggressive cousin.",
     "semi-slav": "Semi-Slav. 'I want to play the Slav, but I also want to lose on the queenside.'",
-    "kid": "King's Indian Defense. Let me just move my pieces to the back ranks and pray.",
-    "nimzo": "Nimzo-Indian. Because giving up the bishop pair is always a good idea.",
+    "king's indian": "King's Indian Defense. Let me just move my pieces to the back ranks and pray.",
+    "nimzo-indian": "Nimzo-Indian. Because giving up the bishop pair is always a good idea.",
     "grunfeld": "The Grünfeld. 'I'll just give them the center and pray my pieces find a way in.'",
     "benoni": "The Benoni. A true masterpiece of self-inflicted positional suffering.",
-    "benko": "The Benko Gambit. Here, take my pawn. Please. I insist.",
     "catalan": "The Catalan. For when you want to play the London but pretend you're high-class.",
     "dutch": "The Dutch Defense. The Leningrad variation: because freezing to death is better than losing.",
     "trompowsky": "The Trompowsky. Ah, a completely random bishop sortie on move 2. Lovely.",
+    "colle": "The Colle System. Like the London, but with even less excitement.",
+    "torre": "The Torre Attack. A poor man's Trompowsky.",
     
-    # --- Английские, Рети и прочая экзотика ---
+    # --- Фланговые и странные первые ходы ---
     "english": "The English. Let's just play the whole game on the queenside and ignore the king.",
-    "reti": "The Réti. A polite way of saying 'I have no idea what to play'.",
+    "reti": "The Réti. A polite way to say 'I have no idea what to play'.",
     "king's indian attack": "King's Indian Attack. The London of the flanchettoed bishops.",
     "bird": "1. f4? The Bird's Opening. Do you also like playing Russian Roulette?",
     "grob": "1. g4? The Grob. A war crime disguised as an opening.",
     "bongcloud": "The Bongcloud. Truly, a genius at work. (Please seek professional help).",
-    "barnes": "1. f3? The Barnes Opening. The 'I'm actively trying to lose' system.",
-    "clemenz": "1. h3? The Clemenz. Saving the best move for... never.",
-    "desprez": "1. h4? The Desprez. You absolute madman.",
-    "ware": "1. a4? The Ware Opening. Because playing in the center is overrated.",
-    "sodium attack": "The Sodium Attack. The bird's opening for people who hate their king.",
-    "van't kruijs": "1. e3. Van't Kruijs. The 'I am a pacifist' opening.",
-    "mieses": "1. d3. The Mieses. Because d4 is just too much commitment.",
-    # --- Гамбиты для самоубийц ---
-    "englund": "The Englund Gambit. A brilliant way to lose your queen on move 3.",
-    "halloween": "The Halloween Gambit. Spooky for exactly one move.",
-    "latvian": "The Latvian Gambit. Because defending is for cowards.",
-    "elephant": "The Elephant Gambit. Truly a mammoth mistake.",
-    "traxler": "The Traxler Counterattack. When you absolutely must sacrifice both knights.",
-    "evans": "The Evans Gambit. From the era when men were men and pawns were expendable.",
-    "danis": "The Danish Gambit. All that pastry goes straight to your hips, and your pawn structure.",
-    "blackmar": "The Blackmar-Diemer. The opening for people who peak in bullet games.",
-    "smith-morra": "Smith-Morra Gambit. A pawn for a headache.",
-    
-    # --- Странные и мемные ---
-    "bongcloud": "The Bongcloud. Truly, a genius at work. (Please seek professional help).",
-    "grob": "1. g4? The Grob. A war crime disguised as an opening.",
     "barnes": "1. f3? The Barnes Opening. The 'I'm actively trying to lose' system.",
     "clemenz": "1. h3? The Clemenz. Saving the best move for... never.",
     "desprez": "1. h4? The Desprez. You absolute madman.",
@@ -124,7 +103,22 @@ OPENING_ROASTS = {
     "sokolsky": "The Sokolsky Opening. Let's push the b-pawn and see what happens.",
     "amar": "1. Nh3. The Amar. The legendary 'I hate my knight' opening.",
     "fred": "1. f3? The Fred. You have a death wish.",
-    
+    "orangutan": "The Orangutan. 1. b4. You are literally a monkey at the board.",
+    "wade": "The Wade Defense. When you just want to bore your opponent to death.",
+
+    # --- Гамбиты для самоубийц ---
+    "englund": "The Englund Gambit. A brilliant way to lose your queen on move 3.",
+    "halloween": "The Halloween Gambit. Spooky for exactly one move.",
+    "latvian": "The Latvian Gambit. Because defending is for cowards.",
+    "elephant": "The Elephant Gambit. Truly a mammoth mistake.",
+    "traxler": "The Traxler Counterattack. When you absolutely must sacrifice both knights.",
+    "evans": "The Evans Gambit. From the era when men were men and pawns were expendable.",
+    "danis": "The Danish Gambit. All that pastry goes straight to your hips, and your pawn structure.",
+    "blackmar": "The Blackmar-Diemer. The opening for people who peak in bullet games.",
+    "smith-morra": "Smith-Morra Gambit. A pawn for a headache.",
+    "benko": "The Benko Gambit. Here, take my pawn. Please. I insist.",
+    "lasker simul special": "The Lasker Simul Special. A true garbage tier opening.",
+
     # --- Животные и звери ---
     "hippopotamus": "The Hippopotamus Defense. A deeply strategic way to do absolutely nothing.",
     "hedgehog": "The Hedgehog. You just sit there and wait for the inevitable.",
@@ -132,16 +126,7 @@ OPENING_ROASTS = {
     "crab": "The Crab. Sidestepping towards your own defeat.",
     "pterodactyl": "The Pterodactyl. An extinct defense for a reason.",
     "beaver": "The Beaver Claw. Dam-building is probably more useful than this.",
-    "lasker simul special": "The Lasker Simul Special. A true garbage tier opening.",
-    
-    # --- Классика, но странная ---
-    "alekhine": "Alekhine's Defense. 'I will move my knight around the board like a headless chicken.'",
-    "nimzowitsch": "The Nimzowitsch. Overprotection: the opening.",
-    "trompowsky": "The Trompowsky. Ah, a completely random bishop sortie on move 2. Lovely.",
-    "colle": "The Colle System. Like the London, but with even less excitement.",
-    "torre": "The Torre Attack. A poor man's Trompowsky.",
-    "orangutan": "The Orangutan. 1. b4. You are literally a monkey at the board.",
-    "wade": "The Wade Defense. When you just want to bore your opponent to death.",
+    "rat": "The Rat Defense. Scurrying around the board looking for cheese.",
 }
 
 
