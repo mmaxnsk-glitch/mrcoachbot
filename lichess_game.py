@@ -72,6 +72,11 @@ class LichessGame:
         self.skill_level: int | None = None
         self.coach_message: str | None = None
 
+        self.blunders = 0
+        self.mistakes = 0
+        self.brilliant = 0
+        self.hints_used = 0
+
     @classmethod
     async def acreate(
         cls, api: API, config: Config, username: str, game_info: GameInformation, skill_level: int | None = None,
@@ -241,10 +246,13 @@ class LichessGame:
                 
                 if loss >= 300:
                     self.coach_message = f"Blunder! You lost about {loss/100:.1f} pawns of advantage."
+                    self.blunders += 1
                 elif loss >= 150: 
                     self.coach_message = f"Mistake. You lost about {loss/100:.1f} pawns."
+                    self.mistakes += 1
                 elif loss <= -300:
                     self.coach_message = "Brilliant move! You completely turned the tables!"
+                    self.brilliant += 1
                 elif loss <= -100:
                     self.coach_message = "Great move! You improved your position significantly."
             
