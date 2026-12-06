@@ -25,6 +25,7 @@ COMMANDS = {
     "takeback": "Shows how many takebacks are allowed and how many the opponent has used.",
     "variants": "Shows the chess variants the bot can play.",
     "skilllevel": "Set engine skill level for this game only (from 0 to 20, e.g. !skilllevel 5).",
+    "hint": "Get a hint for your next move (casual only).",
 }
 SPECTATOR_COMMANDS = {"pv": "Shows the principal variation (best line of play) from the latest position."}
 
@@ -72,6 +73,7 @@ class Chatter:
         self.spectator_greeting = self._format_message(config.messages.greeting_spectators)
         self.spectator_goodbye = self._format_message(config.messages.goodbye_spectators)
         self.print_eval_rooms: set[str] = set()
+        self.last_hint_fen: str = ""
     async def handle_chat_message(self, chat_line_event: dict, takeback_count: int, max_takebacks: int) -> None:
         chat_message = ChatMessage.from_chat_line_event(chat_line_event)
 
@@ -113,6 +115,14 @@ class Chatter:
 
         for room in self.print_eval_rooms:
             await self._send_last_message(room)
+    async def send_game_report(self) -> None:
+        # Собираем статистику в одну строчку (лимит Lichess - 140 символов)
+        report = f"Game Report: Blunders: {self.lichess_game.blunders}, Mistakes: {self.lichess_game.mistakes}, Brilliant: {self.lichess_game.brilliant}. Hints used: {self.lichess_game.hints_used}."
+        
+        # Отправляем и игроку, и зрителям
+        await self.api.send_chat_message(self.game_info.id_, "player", report)
+        await self.api.send_chat_message(self.game_info.id_, "spectator", report)
+
     async def send_greetings(self) -> None:
         if self.player_greeting:
             await self.api.send_chat_message(self.game_info.id_, "player", self.player_greeting)
@@ -235,6 +245,55 @@ class Chatter:
                     message = f'Unknown command: "!{command}". Type !help for a list of available commands.'
 
                 await self.api.send_chat_message(self.game_info.id_, chat_message.room, message)
+            case command if command.startswith("hint"):
+                if chat_message.room != "player":
+                    return
+                if self.game_info.rated or self.game_info.tournament_id is not None:
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Hints are only available in casual games.")
+                    return
+                
+                # Защита от спама: если позиция не изменилась
+                if self.last_hint_fen == self.lichess_game.board.fen():
+                    await self.api.send_chat_message(
+                        self.game_info.id_, 
+                        chat_message.room, 
+                        "I already gave you a hint for this position. Make a move first!"
+                    )
+                    return
+                
+                board = self.lichess_game.board.copy()
+                best_move = None
+                for move in self.lichess_game.last_pv:
+                    if move in board.legal_moves:
+                        best_move = move
+                        break
+                
+                if best_move:
+                    san = board.san(best_move)
+                    self.lichess_game.hints_used += 1
+                    self.last_hint_fen = self.lichess_game.board.fen()
+                    
+                    message = f"Hint #{self.lichess_game.hints_used}: Try {san}"
+                    
+                    # Британский стеб, если игрок читерит
+                    if self.lichess_game.hints_used == 5:
+                        message += " (Maybe you should try checkers?)"
+                    elif self.lichess_game.hints_used == 10:
+                        message += " (Do you want me to play for you?)"
+                    elif self.lichess_game.hints_used > 15:
+                        message += " (I am basically playing against myself now.)"
+                    
+                    await self.api.send_chat_message(
+                        self.game_info.id_, 
+                        chat_message.room, 
+                        message
+                    )
+                else:
+                    await self.api.send_chat_message(
+                        self.game_info.id_, 
+                        chat_message.room, 
+                        "I don't have a hint for you right now. Make a move first!"
+                    )
 
     async def _send_last_message(self, room: str) -> None:
         last_message = self.lichess_game.last_message.replace("Engine", "Evaluation")
