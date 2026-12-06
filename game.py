@@ -92,12 +92,12 @@ class Game:
                     self.takeback_count += 1
                 continue
 
-            if not chatter.opening_roasted and len(lichess_game.board.move_stack) >= 2:
+            if not chatter.opening_roasted and len(lichess_game.board.move_stack) >= 4:
                 # Получаем строку из ходов (например, "e2e4 c7c5")
                 moves_str = " ".join(m.uci() for m in lichess_game.board.move_stack)
                 
                 # Ищем совпадение в нашем словаре
-                for move_seq, opening_key in OPENING_MOVES.items():
+                for move_seq, opening_key in sorted(OPENING_MOVES.items(), key=lambda x: len(x[0]), reverse=True):
                     if moves_str.startswith(move_seq):
                         if not info.rated and info.tournament_id is None:
                             await chatter.comment_on_opening(opening_key, "player")
