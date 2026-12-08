@@ -191,11 +191,11 @@ challenge:                                # Incoming challenges.
     - rapid
     - classical
   bot_modes:                              # Game modes to accept against BOTs.
-    - casual                              # Unrated games.
+    #- casual                              # Unrated games.
     - rated                               # Rated games
   human_modes:                            # Game modes to accept against humans.
     - casual                              # Unrated games.
-    - rated                               # Rated games
+    #- rated                               # Rated games
 
 matchmaking:
   allow_matchmaking: true
