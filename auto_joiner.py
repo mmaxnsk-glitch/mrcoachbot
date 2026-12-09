@@ -41,7 +41,12 @@ def check_and_join():
         # Проверяем, не начался ли турнир (берем только будущие)
         starts_at = tour.get("startsAt")
         if starts_at:
-            start_time = datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
+            if isinstance(starts_at, int):
+                start_time = datetime.fromtimestamp(starts_at / 1000, tz=timezone.utc)
+            else:
+                # На всякий случай оставляем поддержку строкового формата
+                start_time = datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
+                
             if start_time < now: 
                 # Турнир уже начался, молча пропускаем
                 continue
