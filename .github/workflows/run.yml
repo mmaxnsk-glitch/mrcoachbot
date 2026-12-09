@@ -37,7 +37,7 @@ on:
 
 permissions:
   actions: write
-  contents: read # contents: write здесь не нужен, хватит read
+  contents: write # <--- ИЗМЕНЕНО: теперь write, чтобы работал keepalive
 
 jobs:
   bot-runner:
@@ -125,6 +125,12 @@ jobs:
               echo "🤖 Running normal mode..."
               timeout 345m python3 -u user_interface.py
           fi
+
+      # 🔥 АНТИ-БАН: Предотвращает отключение бота через 60 дней
+      - name: Keep Workflow Alive
+        uses: gautamkrishnar/keepalive-workflow@v2
+        with:
+          commit_message: "Automated keep-alive commit [skip ci]"
 
       # 🔥 ИСПРАВЛЕННЫЙ ХАК (добавлен блок inputs)
       - name: Trigger Next Run
