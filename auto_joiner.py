@@ -4,7 +4,9 @@ import os
 from datetime import datetime, timezone
 
 LICHESS_TOKEN = os.environ.get("LICHESS_TOKEN")
-CLUB_ID = "ваш_id_клуба" # Замените на ID вашего клуба
+CLUB_ID = "zipfile_chess_bot" # Замените на ID вашего клуба, запуск автомотического создания турниров https://github.com/mmaxnsk-glitch/lichess-tournament-creator
+# не забудьте аккаунты личесс с титулом BOT не могут создавать турниры, так же в личесс апи нужны разрешения на создания турниров и так же админ клуба (для создания турниров)
+# если нет такого клуба оставьте такой какой есть или найдите другой :)
 HEADERS = {"Authorization": f"Bearer {LICHESS_TOKEN}"}
 
 def check_and_join():
