@@ -48,7 +48,6 @@ def check_and_join():
 
         tour_id = tour["id"]
         
-        # 🔥 УБРАЛИ ПРОВЕРКУ НА БОТОВ ИЗ СПИСКА
         # Просто пытаемся зайти. Lichess сам скажет, можно боту или нет.
         join_url = f"https://lichess.org/api/tournament/{tour_id}/join"
         try:
