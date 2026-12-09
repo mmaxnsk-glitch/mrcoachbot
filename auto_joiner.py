@@ -23,53 +23,61 @@ def check_and_join():
         response = requests.get(url, headers=HEADERS, timeout=10)
         response.raise_for_status()
         
-        # 🔥 ИСПРАВЛЕНИЕ: Lichess отдает турниры не одним куском, а по строчкам (NDJSON).
-        # Поэтому мы читаем ответ построчно и превращаем каждую строчку в отдельный турнир.
         tournaments = []
         for line in response.text.splitlines():
-            if line.strip(): # Пропускаем пустые строки
+            if line.strip():
                 tournaments.append(json.loads(line))
                 
     except Exception as e:
         print(f"[Разведчик] Ошибка получения турниров: {e}")
         return
 
+    print(f"[Разведчик] Найдено турниров в API: {len(tournaments)}")
     now = datetime.now(timezone.utc)
     joined_count = 0
 
     for tour in tournaments:
-        # Проверяем, разрешены ли боты
-        if not tour.get("conditions", {}).get("bots", False):
+        tour_name = tour.get("fullName", "Без названия")
+        print(f"\n--- Проверяем: {tour_name} ---")
+        
+        # 1. Проверка ботов
+        bots_allowed = tour.get("conditions", {}).get("bots", False)
+        print(f"Разрешены ли боты? {bots_allowed}")
+        if not bots_allowed:
+            print("❌ Пропуск: боты не разрешены в настройках турнира.")
             continue
 
-        # Проверяем, не начался ли турнир (берем только будущие)
+        # 2. Проверка времени
         starts_at = tour.get("startsAt")
         if starts_at:
             start_time = datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
-            if start_time < now: # Если турнир уже начался, пропускаем
+            print(f"Время начала: {start_time} (Сейчас: {now})")
+            if start_time < now: 
+                print("❌ Пропуск: турнир уже начался.")
                 continue
 
         tour_id = tour["id"]
-        tour_name = tour.get("fullName", "Без названия")
         
-        # Пытаемся присоединиться
+        # 3. Попытка входа
         join_url = f"https://lichess.org/api/tournament/{tour_id}/join"
         try:
             join_resp = requests.post(join_url, headers=HEADERS, timeout=10)
+            print(f"Статус ответа при попытке входа: {join_resp.status_code}")
+            
             if join_resp.status_code == 200:
-                print(f"[Разведчик] ✅ Успешно записались в: {tour_name}")
+                print(f"[Разведчик] ✅ Успешно записались!")
                 joined_count += 1
             elif join_resp.status_code == 400:
-                print(f"[Разведчик] ⏭️ Уже участвуем или нельзя войти: {tour_name}")
+                print(f"[Разведчик] ⏭️ Уже участвуем или нельзя войти. Ответ: {join_resp.text}")
             else:
-                print(f"[Разведчик] ❌ Ошибка входа в {tour_name}: {join_resp.text}")
+                print(f"[Разведчик] ❌ Ошибка входа: {join_resp.text}")
         except Exception as e:
             print(f"[Разведчик] Ошибка запроса: {e}")
             
-        time.sleep(2) # Пауза между запросами к API
+        time.sleep(2)
 
-    print(f"[Разведчик] Работа окончена. Записались в турниров: {joined_count}")
-
+    print(f"\n[Разведчик] Работа окончена. Записались в турниров: {joined_count}")
+    
 if __name__ == "__main__":
     print("[Разведчик] Запущен. Проверяю турниры...")
     check_and_join()
