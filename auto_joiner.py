@@ -1,12 +1,20 @@
 import requests
 import time
 import os
+import sys
+import json # Добавлено для правильного чтения формата от Lichess
 from datetime import datetime, timezone
 
 LICHESS_TOKEN = os.environ.get("LICHESS_TOKEN")
 CLUB_ID = "zipfile_chess_bot" # Замените на ID вашего клуба, запуск автомотического создания турниров https://github.com/mmaxnsk-glitch/lichess-tournament-creator
 # не забудьте аккаунты личесс с титулом BOT не могут создавать турниры, так же в личесс апи нужны разрешения на создания турниров и так же админ клуба (для создания турниров)
 # если нет такого клуба оставьте такой какой есть или найдите другой :)
+
+# Проверка, что токен вообще передан (чтобы не было непонятных ошибок)
+if not LICHESS_TOKEN:
+    print("❌ КРИТИЧЕСКАЯ ОШИБКА: Переменная LICHESS_TOKEN не найдена!")
+    sys.exit(1)
+
 HEADERS = {"Authorization": f"Bearer {LICHESS_TOKEN}"}
 
 def check_and_join():
@@ -14,7 +22,14 @@ def check_and_join():
     try:
         response = requests.get(url, headers=HEADERS, timeout=10)
         response.raise_for_status()
-        tournaments = response.json()
+        
+        # 🔥 ИСПРАВЛЕНИЕ: Lichess отдает турниры не одним куском, а по строчкам (NDJSON).
+        # Поэтому мы читаем ответ построчно и превращаем каждую строчку в отдельный турнир.
+        tournaments = []
+        for line in response.text.splitlines():
+            if line.strip(): # Пропускаем пустые строки
+                tournaments.append(json.loads(line))
+                
     except Exception as e:
         print(f"[Разведчик] Ошибка получения турниров: {e}")
         return
@@ -35,7 +50,7 @@ def check_and_join():
                 continue
 
         tour_id = tour["id"]
-        tour_name = tour["fullName"]
+        tour_name = tour.get("fullName", "Без названия")
         
         # Пытаемся присоединиться
         join_url = f"https://lichess.org/api/tournament/{tour_id}/join"
@@ -45,7 +60,7 @@ def check_and_join():
                 print(f"[Разведчик] ✅ Успешно записались в: {tour_name}")
                 joined_count += 1
             elif join_resp.status_code == 400:
-                pass # Скорее всего, уже записаны
+                print(f"[Разведчик] ⏭️ Уже участвуем или нельзя войти: {tour_name}")
             else:
                 print(f"[Разведчик] ❌ Ошибка входа в {tour_name}: {join_resp.text}")
         except Exception as e:
