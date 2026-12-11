@@ -129,8 +129,8 @@ class API:
         # Lichess API требует явно указывать права доступа (иначе выдает 400)
         form_data.add_field("computer", "everyone")
         form_data.add_field("explorer", "everyone")
-        form_data.add_field("shareable", "true")
-        form_data.add_field("cloneable", "true")
+        form_data.add_field("shareable", "everyone")
+        form_data.add_field("cloneable", "everyone")
         form_data.add_field("chat", "everyone")
         
         try:
