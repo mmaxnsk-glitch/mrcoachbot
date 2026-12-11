@@ -114,7 +114,7 @@ class Game:
                 await chatter.send_game_report()
                 
                 # --- СОЗДАНИЕ STUDY ---
-                                if chatter.study_requested:
+                if chatter.study_requested:
                     # Определяем результат партии для PGN
                     if event.get("winner") == "white":
                         game_result = "1-0"
