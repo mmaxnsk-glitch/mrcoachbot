@@ -107,6 +107,31 @@ class API:
             print(e)
             return False
 
+    @retry(**BASIC_RETRY_CONDITIONS)
+    async def add_time(self, game_id: str, seconds: int) -> bool:
+        """Добавляет время игроку (сопернику бота)."""
+        try:
+            async with self.lichess_session.post(f"/api/bot/game/{game_id}/add-time/{seconds}") as response:
+                response.raise_for_status()
+                return True
+        except aiohttp.ClientResponseError as e:
+            print(f"Add time error: {e}")
+            return False
+
+    @retry(**JSON_RETRY_CONDITIONS)
+    async def create_study(self, name: str, pgn: str) -> str | None:
+        """Создает Lichess Study (исследование) и возвращает ссылку на него."""
+        data = {"name": name, "pgn": pgn, "visibility": "unlisted"}
+        try:
+            async with self.lichess_session.post("/api/study", data=data) as response:
+                if response.status != 200:
+                    return None
+                json_response = await response.json()
+                return json_response.get("url")
+        except aiohttp.ClientResponseError as e:
+            print(f"Create study error: {e}")
+            return None
+
     async def create_challenge(
         self, challenge_request: ChallengeRequest, queue: asyncio.Queue[ApiChallengeResponse]
     ) -> None:
