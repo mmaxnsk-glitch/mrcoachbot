@@ -104,6 +104,8 @@ jobs:
         run: python3 auto_joiner.py
 
       - name: Launch Bot
+        env:
+          PM_TWINK_TOKEN: ${{ secrets.TWINK_TOKEN }}
         run: |
           # timeout 345m заставит бота умереть через 5ч 45мин, чтобы успеть запустить новый
           MODE="${{ github.event.inputs.mode }}"
