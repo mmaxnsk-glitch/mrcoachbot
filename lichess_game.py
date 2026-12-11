@@ -78,6 +78,7 @@ class LichessGame:
         self.brilliant = 0
         self.great_moves = 0
         self.hints_used = 0
+        self.comments_history: dict[int, str] = {}
 
     @classmethod
     async def acreate(
@@ -267,6 +268,8 @@ class LichessGame:
                 elif loss <= -100:
                     self.coach_message = f"Move {self.board.fullmove_number}: Great move! You improved your position significantly."
                     self.great_moves += 1
+                if self.coach_message:
+                    self.comments_history[len(self.board.move_stack)] = self.coach_message
             self.scores.append(info["score"])
         # -----------------------
 
@@ -282,19 +285,33 @@ class LichessGame:
         return LichessMove(move.uci(), self._offer_draw(), self._resign())
 
 
-    def get_pgn(self, result: str = "*") -> str:
-        """Генерирует PGN текущей партии."""
+    def get_pgn(self) -> str:
+        """Генерирует PGN текущей партии с комментариями тренера и оценками."""
         game = chess.pgn.Game.from_board(self.board)
         game.headers["White"] = self.game_info.white_name
         game.headers["Black"] = self.game_info.black_name
         game.headers["Event"] = "MrCoachBot Casual Game"
-        game.headers["Result"] = result  # <--- ПРИНУДИТЕЛЬНО СТАВИМ РЕЗУЛЬТАТ
         
-        # Добавляем тег варианта, если игра не классическая
-        if self.game_info.variant != "standard":
-            game.headers["Variant"] = self.game_info.variant_name.capitalize()
+        if not self.board.is_game_over():
+            game.headers["Result"] = "*"
             
-        exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
+        # Проходимся по каждому ходу и вшиваем комментарии
+        for i, node in enumerate(game.mainline()):
+            if i in self.comments_history:
+                comment = self.comments_history[i]
+                node.comment = comment
+                
+                # Добавляем визуальные знаки (NAG): ?? для бландера, ? для ошибки, !! для гениального
+                if "Blunder" in comment:
+                    node.nags.add(chess.pgn.NAG_BLUNDER)
+                elif "Mistake" in comment:
+                    node.nags.add(chess.pgn.NAG_MISTAKE)
+                elif "Brilliant" in comment:
+                    node.nags.add(chess.pgn.NAG_BRILLIANT_MOVE)
+                elif "Great" in comment:
+                    node.nags.add(chess.pgn.NAG_GOOD_MOVE)
+
+        exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=True)
         return game.accept(exporter)
         
     def update(self, game_state_event: dict[str, Any]) -> bool:
