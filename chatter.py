@@ -1,3 +1,4 @@
+import math
 import random
 import os
 import platform
@@ -26,6 +27,8 @@ COMMANDS = {
     "variants": "Shows the chess variants the bot can play.",
     "skilllevel": "Set engine skill level for this game only (from 0 to 20, e.g. !skilllevel 5).",
     "hint": "Get a hint for your next move (casual only).",
+    "addtime": "Add time to your clock (max 3 min, but asking for >60 gives 75).",
+    "study": "Request a Lichess Study for this game.",
 }
 SPECTATOR_COMMANDS = {"pv": "Shows the principal variation (best line of play) from the latest position."}
 
@@ -232,6 +235,7 @@ class Chatter:
         self.print_eval_rooms: set[str] = set()
         self.last_hint_fen: str = ""
         self.opening_roasted: bool = False
+        self.study_requested: bool = False
     async def handle_chat_message(self, chat_line_event: dict, takeback_count: int, max_takebacks: int) -> None:
         chat_message = ChatMessage.from_chat_line_event(chat_line_event)
 
@@ -431,8 +435,8 @@ class Chatter:
                 if san:
                     self.lichess_game.hints_used += 1
                     self.last_hint_fen = self.lichess_game.board.fen()
-                    
-                    message = f"Hint #{self.lichess_game.hints_used}: Try {san}"
+                    await self.api.add_time(self.game_info.id_, 30)
+                    message = f"Hint #{self.lichess_game.hints_used}: Try {san} (+30s added)"
                     
                     # Британский стеб, если игрок читерит
                     if self.lichess_game.hints_used == 5:
@@ -454,6 +458,58 @@ class Chatter:
                         "I don't have a hint for you right now. Make a move first!"
                     )
 
+            case command if command.startswith("addtime"):
+                if chat_message.room != "player":
+                    return
+                if self.game_info.rated or self.game_info.tournament_id is not None:
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Time can only be added in casual games.")
+                    return
+
+                words = chat_message.text.split()
+                if len(words) != 2:
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Usage: !addtime <seconds> (e.g. !addtime 60)")
+                    return
+
+                try:
+                    seconds = int(words[1])
+                except ValueError:
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Seconds must be an integer.")
+                    return
+
+                if seconds < 1:
+                    seconds = 15
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Asking for less than a second? Have 15 seconds instead.")
+                elif seconds <= 60:
+                    # Оставляем как есть, если в пределах нормы
+                    pass
+                elif seconds > 60 and seconds <= 180:
+                    # Округляем вверх до ближайшего кратного 15
+                    seconds = math.ceil(seconds / 15) * 15
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, f"You asked for {words[1]}s, but I'm giving you exactly {seconds} seconds. Don't push your luck.")
+                else:
+                    seconds = 180
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Maximum is 3 minutes. I capped it at 180s.")
+
+                # Важно: проверяем, что итоговое значение в допустимом диапазоне API
+                seconds = max(5, min(seconds, 180))
+
+                ok = await self.api.add_time(self.game_info.id_, seconds)
+                if ok:
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, f"Added {seconds} seconds to your clock.")
+                else:
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Failed to add time. (Lichess API may have rejected the value).")
+
+
+            case command if command.startswith("study"):
+                if chat_message.room != "player":
+                    return
+                if self.game_info.rated or self.game_info.tournament_id is not None:
+                    await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Studies can only be created for casual games.")
+                    return
+                
+                self.study_requested = True
+                await self.api.send_chat_message(self.game_info.id_, chat_message.room, "Study requested! I will create a Lichess Study with my analysis after the game ends.")
+                    
     async def _send_last_message(self, room: str) -> None:
         last_message = self.lichess_game.last_message.replace("Engine", "Evaluation")
         last_message = " ".join(last_message.split())
