@@ -1,3 +1,4 @@
+import chess.pgn
 import itertools
 import random
 import struct
@@ -279,6 +280,24 @@ class LichessGame:
             await self.engine.start_pondering(self.board)
 
         return LichessMove(move.uci(), self._offer_draw(), self._resign())
+
+
+    def get_pgn(self) -> str:
+        """Генерирует PGN текущей партии."""
+        game = chess.pgn.Game.from_board(self.board)
+        game.headers["White"] = self.game_info.white_name
+        game.headers["Black"] = self.game_info.black_name
+        game.headers["Event"] = "MrCoachBot Casual Game"
+        
+        # Добавляем результат партии (если он есть)
+        if not self.board.is_game_over():
+            game.headers["Result"] = "*"
+        else:
+            # Оставляем как есть, python-chess сам подтянет результат
+            pass
+            
+        exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
+        return game.accept(exporter)
         
     def update(self, game_state_event: dict[str, Any]) -> bool:
         self.white_time = game_state_event["wtime"] / 1000
