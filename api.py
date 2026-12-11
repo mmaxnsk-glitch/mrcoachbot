@@ -120,21 +120,19 @@ class API:
 
     @retry(**JSON_RETRY_CONDITIONS)
     async def create_study(self, name: str, pgn: str) -> str | None:
-        """Создает Lichess Study (исследование) и возвращает ссылку на него."""
-        form_data = aiohttp.FormData()
-        form_data.add_field("name", name)
-        # Отправляем PGN как обычный текст, без filename и content_type
-        form_data.add_field("pgn", pgn) 
-        form_data.add_field("visibility", "unlisted")
-        
-        form_data.add_field("computer", "everyone")
-        form_data.add_field("explorer", "everyone")
-        form_data.add_field("shareable", "everyone")
-        form_data.add_field("cloneable", "everyone")
-        form_data.add_field("chat", "everyone")
-        
+        """Создает Lichess Study и импортирует в нее PGN."""
+        # 1. Создаем пустую студию
+        create_payload = {
+            "name": name,
+            "visibility": "unlisted",
+            "computer": "everyone",
+            "explorer": "everyone",
+            "shareable": "everyone",
+            "cloneable": "everyone",
+            "chat": "everyone",
+        }
         try:
-            async with self.lichess_session.post("/api/study", data=form_data) as response:
+            async with self.lichess_session.post("/api/study", json=create_payload) as response:
                 if response.status != 200:
                     error_text = await response.text()
                     print(f"❌ Ошибка создания студии (Код {response.status}): {error_text}")
@@ -144,11 +142,30 @@ class API:
                 study_url = json_response.get("url")
                 if not study_url and study_id:
                     study_url = f"https://lichess.org/study/{study_id}"
-                print(f"✅ Студия успешно создана! Ссылка: {study_url}")
-                return study_url
+                print(f"✅ Студия создана: {study_url}")
         except aiohttp.ClientResponseError as e:
             print(f"Create study error: {e}")
             return None
+
+        # 2. Импортируем PGN в созданную студию
+        import_payload = {
+            "pgn": pgn,
+            "name": name,  # Имя главы (можно использовать то же имя)
+        }
+        try:
+            async with self.lichess_session.post(f"/api/study/{study_id}/import-pgn", json=import_payload) as response:
+                if response.status != 200:
+                    error_text = await response.text()
+                    print(f"❌ Ошибка импорта PGN в студию (Код {response.status}): {error_text}")
+                    # Студия уже создана, но пустая. Возвращаем ссылку на нее.
+                    return study_url
+                print(f"✅ PGN успешно импортирован в студию!")
+        except aiohttp.ClientResponseError as e:
+            print(f"Import PGN error: {e}")
+            # Возвращаем ссылку на студию, даже если импорт не удался
+            return study_url
+
+        return study_url
     
     async def create_challenge(
         self, challenge_request: ChallengeRequest, queue: asyncio.Queue[ApiChallengeResponse]
