@@ -121,12 +121,18 @@ class API:
     @retry(**JSON_RETRY_CONDITIONS)
     async def create_study(self, name: str, pgn: str) -> str | None:
         """Создает Lichess Study (исследование) и возвращает ссылку на него."""
-        # Lichess ожидает PGN как файл, а не как строку в JSON
         form_data = aiohttp.FormData()
         form_data.add_field("name", name)
         form_data.add_field("pgn", pgn, filename="game.pgn", content_type="application/x-chess-pgn")
         form_data.add_field("visibility", "unlisted")
-    
+        
+        # Lichess API требует явно указывать права доступа (иначе выдает 400)
+        form_data.add_field("computer", "everyone")
+        form_data.add_field("explorer", "everyone")
+        form_data.add_field("shareable", "true")
+        form_data.add_field("cloneable", "true")
+        form_data.add_field("chat", "everyone")
+        
         try:
             async with self.lichess_session.post("/api/study", data=form_data) as response:
                 if response.status != 200:
@@ -142,7 +148,7 @@ class API:
                 return study_url
         except aiohttp.ClientResponseError as e:
             print(f"Create study error: {e}")
-            return None 
+            return None
     
     async def create_challenge(
         self, challenge_request: ChallengeRequest, queue: asyncio.Queue[ApiChallengeResponse]
