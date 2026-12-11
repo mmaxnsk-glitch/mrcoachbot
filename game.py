@@ -115,10 +115,17 @@ class Game:
                 
                 # --- СОЗДАНИЕ STUDY ---
                 if chatter.study_requested:
-                    pgn = lichess_game.get_pgn()
+                    # Определяем результат партии для PGN
+                    if event.get("winner") == "white":
+                        game_result = "1-0"
+                    elif event.get("winner") == "black":
+                        game_result = "0-1"
+                    else:
+                        game_result = "1/2-1/2"
+                        
+                    pgn = lichess_game.get_pgn(game_result) # Передаем результат
                     opponent_name = info.black_name if lichess_game.is_white else info.white_name
                     
-                    # Формируем крутое название с отчетом
                     report_str = f"B:{lichess_game.blunders}, M:{lichess_game.mistakes}, Gr:{lichess_game.great_moves}"
                     study_name = f"Coach Review: {self.username} vs {opponent_name} ({report_str})"
                     
@@ -126,7 +133,7 @@ class Game:
                     if study_url:
                         await self.api.send_chat_message(self.game_id, "player", f"Here is your study with my coaching notes: {study_url}")
                     else:
-                        await self.api.send_chat_message(self.game_id, "player", "Failed to create the study. (Check token permissions).")
+                        await self.api.send_chat_message(self.game_id, "player", "Failed to create the study.")
                 # ----------------------
                 await chatter.send_goodbyes()
                 break
