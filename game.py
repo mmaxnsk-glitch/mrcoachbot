@@ -133,13 +133,14 @@ class Game:
                     study_url = await self.api.create_study(study_name, pgn)
                     
                     if study_url:
-                        # 1. Пытаемся отправить игроку (сработает только если чат еще не закрылся)
-                        await self.api.send_chat_message(self.game_id, "player", f"Here is your study: {study_url}")
-                        
-                        # 2. Дублируем в чат зрителей (он часто остается открытым дольше)
-                        await self.api.send_chat_message(self.game_id, "spectator", f"Study for this game: {study_url}")
+                        # 🔥 Отправляем ТОЛЬКО в личку через твинка
+                        await self.api.send_pm_via_twink(
+                            opponent_name, 
+                            f"GG! Here is your study with my coaching notes: {study_url}"
+                        )
                     else:
-                        await self.api.send_chat_message(self.game_id, "spectator", "Failed to create the study.")
+                        # Если студия не создалась, просто пишем об этом в консоль (логи GitHub)
+                        print("❌ Не удалось создать студию для игрока.")
                 # ----------------------
                 await chatter.send_goodbyes()
                 break
