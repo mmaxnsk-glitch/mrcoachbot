@@ -121,17 +121,23 @@ class API:
     @retry(**JSON_RETRY_CONDITIONS)
     async def create_study(self, name: str, pgn: str) -> str | None:
         """Создает Lichess Study (исследование) и возвращает ссылку на него."""
-        data = {"name": name, "pgn": pgn, "visibility": "unlisted"}
+        # Используем json= вместо data=, так как PGN имеет многострочный формат
+        payload = {"name": name, "pgn": pgn, "visibility": "unlisted"}
         try:
-            async with self.lichess_session.post("/api/study", data=data) as response:
+            async with self.lichess_session.post("/api/study", json=payload) as response:
                 if response.status != 200:
+                    error_text = await response.text()
+                    print(f"❌ Ошибка создания студии (Код {response.status}): {error_text}")
                     return None
+                
                 json_response = await response.json()
+                print(f"✅ Студия успешно создана! Ссылка: {json_response.get('url')}")
                 return json_response.get("url")
         except aiohttp.ClientResponseError as e:
             print(f"Create study error: {e}")
             return None
 
+    
     async def create_challenge(
         self, challenge_request: ChallengeRequest, queue: asyncio.Queue[ApiChallengeResponse]
     ) -> None:
