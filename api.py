@@ -52,14 +52,19 @@ class API:
         await self.close()
 
     async def send_pm_via_twink(self, username: str, text: str) -> bool:
-        twink_token = getattr(self.config, "twink_token", None) or os.environ.get("PM_TWINK_TOKEN")
+        """Отправляет личное сообщение от имени твинка через Lichess Inbox."""
+        # Берем ТОЛЬКО из переменной окружения
+        twink_token = os.environ.get("PM_TWINK_TOKEN")
+        
         if not twink_token:
-            print("❌ Ошибка: twink_token не найден!")
+            print("❌ Ошибка: PM_TWINK_TOKEN не найден в переменных окружения!")
             return False
 
-        print(f"DEBUG: Пытаюсь отправить PM пользователю '{username}'") # <-- ДОБАВИТЬ
+        print(f"DEBUG: Пытаюсь отправить PM пользователю '{username}'")
         try:
-            async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {twink_token}"}) as session:
+            async with aiohttp.ClientSession(
+                headers={"Authorization": f"Bearer {twink_token}"}
+            ) as session:
                 async with session.post(
                     f"https://lichess.org/api/inbox/{username}",
                     data={"text": text},
@@ -67,9 +72,9 @@ class API:
                 ) as response:
                     if response.status != 200:
                         error_text = await response.text()
-                        print(f"❌ Ошибка PM (Код {response.status}): {error_text[:500]}") # <-- Сократить HTML
+                        print(f"❌ Ошибка PM (Код {response.status}): {error_text[:300]}")
                         return False
-                    print(f"✅ PM успешно отправлено игроку {username}")
+                    print(f"✅ PM успешно отправлено игроку {username} от имени твинка!")
                     return True
         except Exception as e:
             print(f"❌ Сеть при отправке PM: {e}")
