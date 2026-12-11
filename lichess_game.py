@@ -285,23 +285,20 @@ class LichessGame:
         return LichessMove(move.uci(), self._offer_draw(), self._resign())
 
 
-    def get_pgn(self) -> str:
+        def get_pgn(self, result: str = "*") -> str:
         """Генерирует PGN текущей партии с комментариями тренера и оценками."""
         game = chess.pgn.Game.from_board(self.board)
         game.headers["White"] = self.game_info.white_name
         game.headers["Black"] = self.game_info.black_name
         game.headers["Event"] = "MrCoachBot Casual Game"
+        game.headers["Result"] = result # <--- ВШИВАЕМ РЕЗУЛЬТАТ
         
-        if not self.board.is_game_over():
-            game.headers["Result"] = "*"
-            
         # Проходимся по каждому ходу и вшиваем комментарии
         for i, node in enumerate(game.mainline()):
             if i in self.comments_history:
                 comment = self.comments_history[i]
                 node.comment = comment
                 
-                # Добавляем визуальные знаки (NAG): ?? для бландера, ? для ошибки, !! для гениального
                 if "Blunder" in comment:
                     node.nags.add(chess.pgn.NAG_BLUNDER)
                 elif "Mistake" in comment:
