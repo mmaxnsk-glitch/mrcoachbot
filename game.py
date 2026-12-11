@@ -112,6 +112,17 @@ class Game:
 
                 self._print_result_message(event, lichess_game, info)
                 await chatter.send_game_report()
+                
+                # --- СОЗДАНИЕ STUDY ---
+                if chatter.study_requested:
+                    pgn = lichess_game.get_pgn()
+                    opponent_name = info.black_name if lichess_game.is_white else info.white_name
+                    study_url = await self.api.create_study(f"Coach Analysis: {self.username} vs {opponent_name}", pgn)
+                    if study_url:
+                        await self.api.send_chat_message(self.game_id, "player", f"📚 Here is your study: {study_url}")
+                    else:
+                        await self.api.send_chat_message(self.game_id, "player", "Failed to create the study. (Check token permissions).")
+                # ----------------------
                 await chatter.send_goodbyes()
                 break
 
