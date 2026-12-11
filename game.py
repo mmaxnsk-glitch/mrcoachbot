@@ -124,7 +124,7 @@ class Game:
                     
                     study_url = await self.api.create_study(study_name, pgn)
                     if study_url:
-                        await self.api.send_chat_message(self.game_id, "player", f"📚 Here is your study with my coaching notes: {study_url}")
+                        await self.api.send_chat_message(self.game_id, "player", f"Here is your study with my coaching notes: {study_url}")
                     else:
                         await self.api.send_chat_message(self.game_id, "player", "Failed to create the study. (Check token permissions).")
                 # ----------------------
