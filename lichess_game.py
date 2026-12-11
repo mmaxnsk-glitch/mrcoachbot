@@ -287,16 +287,23 @@ class LichessGame:
 
     def get_pgn(self, result: str = "*") -> str:
         """Генерирует PGN текущей партии с комментариями тренера и оценками."""
+        import datetime
+
         game = chess.pgn.Game.from_board(self.board)
         game.headers["White"] = self.game_info.white_name
         game.headers["Black"] = self.game_info.black_name
         game.headers["Event"] = "MrCoachBot Casual Game"
-        game.headers["Result"] = result # <--- ВШИВАЕМ РЕЗУЛЬТАТ
+        
+        # Убираем "?" и ставим валидные данные, иначе Lichess не парсит PGN
+        game.headers["Site"] = "https://lichess.org"
+        game.headers["Date"] = datetime.datetime.now().strftime("%Y.%m.%d")
+        game.headers["Result"] = result
         
         # Проходимся по каждому ходу и вшиваем комментарии
         for i, node in enumerate(game.mainline()):
-            if i in self.comments_history:
-                comment = self.comments_history[i]
+            # Сдвигаем индекс на +1, так как ключи в comments_history начинаются с 1
+            if (i + 1) in self.comments_history:
+                comment = self.comments_history[i + 1]
                 node.comment = comment
                 
                 if "Blunder" in comment:
