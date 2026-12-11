@@ -282,19 +282,17 @@ class LichessGame:
         return LichessMove(move.uci(), self._offer_draw(), self._resign())
 
 
-    def get_pgn(self) -> str:
+    def get_pgn(self, result: str = "*") -> str:
         """Генерирует PGN текущей партии."""
         game = chess.pgn.Game.from_board(self.board)
         game.headers["White"] = self.game_info.white_name
         game.headers["Black"] = self.game_info.black_name
         game.headers["Event"] = "MrCoachBot Casual Game"
+        game.headers["Result"] = result  # <--- ПРИНУДИТЕЛЬНО СТАВИМ РЕЗУЛЬТАТ
         
-        # Добавляем результат партии (если он есть)
-        if not self.board.is_game_over():
-            game.headers["Result"] = "*"
-        else:
-            # Оставляем как есть, python-chess сам подтянет результат
-            pass
+        # Добавляем тег варианта, если игра не классическая
+        if self.game_info.variant != "standard":
+            game.headers["Variant"] = self.game_info.variant_name.capitalize()
             
         exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
         return game.accept(exporter)
