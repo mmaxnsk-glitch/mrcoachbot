@@ -114,7 +114,7 @@ class Game:
                 await chatter.send_game_report()
                 
                 # --- СОЗДАНИЕ STUDY ---
-                if chatter.study_requested:
+                                if chatter.study_requested:
                     # Определяем результат партии для PGN
                     if event.get("winner") == "white":
                         game_result = "1-0"
@@ -131,10 +131,15 @@ class Game:
                     study_name = f"Coach Review: {self.username} vs {opponent_name} ({report_str})"
                     
                     study_url = await self.api.create_study(study_name, pgn)
+                    
                     if study_url:
-                        await self.api.send_chat_message(self.game_id, "player", f"Here is your study with my coaching notes: {study_url}")
+                        # 1. Пытаемся отправить игроку (сработает только если чат еще не закрылся)
+                        await self.api.send_chat_message(self.game_id, "player", f"Here is your study: {study_url}")
+                        
+                        # 2. Дублируем в чат зрителей (он часто остается открытым дольше)
+                        await self.api.send_chat_message(self.game_id, "spectator", f"Study for this game: {study_url}")
                     else:
-                        await self.api.send_chat_message(self.game_id, "player", "Failed to create the study.")
+                        await self.api.send_chat_message(self.game_id, "spectator", "Failed to create the study.")
                 # ----------------------
                 await chatter.send_goodbyes()
                 break
