@@ -111,7 +111,7 @@ class API:
     async def add_time(self, game_id: str, seconds: int) -> bool:
         """Добавляет время игроку (сопернику бота)."""
         try:
-            async with self.lichess_session.post(f"/api/bot/game/{game_id}/add-time/{seconds}") as response:
+           async with self.lichess_session.post(f"/api/round/{game_id}/add-time/{seconds}") as response:
                 response.raise_for_status()
                 return True
         except aiohttp.ClientResponseError as e:
