@@ -75,6 +75,7 @@ class LichessGame:
         self.blunders = 0
         self.mistakes = 0
         self.brilliant = 0
+        self.great_moves = 0
         self.hints_used = 0
 
     @classmethod
@@ -209,6 +210,15 @@ class LichessGame:
             self.skill_level = level
         return ok
 
+    async def get_engine_hint(self) -> str | None:
+        """Запрашивает у движка быстрый анализ текущей позиции для подсказки."""
+        # Даем движку 0.5 секунды на расчет
+        limit = chess.engine.Limit(time=0.5)
+        result = await self.engine.engine.play(self.board, limit, info=chess.engine.INFO_ALL)
+        if result.move and result.info.get("pv"):
+            return self.board.san(result.move)
+        return None
+
     async def make_move(self) -> LichessMove:
         # Сбрасываем сообщение тренера в начале каждого хода
         self.coach_message = None 
@@ -245,17 +255,17 @@ class LichessGame:
                 loss = new_cp - prev_cp 
                 
                 if loss >= 300:
-                    self.coach_message = f"Blunder! You lost about {loss/100:.1f} pawns of advantage."
+                    self.coach_message = f"Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns."
                     self.blunders += 1
                 elif loss >= 150: 
-                    self.coach_message = f"Mistake. You lost about {loss/100:.1f} pawns."
+                    self.coach_message = f"Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns."
                     self.mistakes += 1
                 elif loss <= -300:
-                    self.coach_message = "Brilliant move! You completely turned the tables!"
+                    self.coach_message = f"Move {self.board.fullmove_number}: Brilliant move! You completely turned the tables!"
                     self.brilliant += 1
                 elif loss <= -100:
-                    self.coach_message = "Great move! You improved your position significantly."
-            
+                    self.coach_message = f"Move {self.board.fullmove_number}: Great move! You improved your position significantly."
+                    self.great_moves += 1
             self.scores.append(info["score"])
         # -----------------------
 
