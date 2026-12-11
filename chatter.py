@@ -23,8 +23,6 @@ COMMANDS = {
     "printeval": "Enables automatic printing of evaluations after each move (use !quiet to stop).",
     "quiet": "Stops automatic evaluation printing (use after !printeval).",
     "ram": "Displays the amount of system memory (RAM).",
-    "takeback": "Shows how many takebacks are allowed and how many the opponent has used.",
-    "variants": "Shows the chess variants the bot can play.",
     "skilllevel": "Set engine skill level for this game only (from 0 to 20, e.g. !skilllevel 5).",
     "hint": "Get a hint for your next move (casual only).",
     "addtime": "Add time to your clock (max 3 min, but asking for >60 gives 75).",
