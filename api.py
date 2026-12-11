@@ -118,11 +118,20 @@ class API:
             print(f"Add time error: {e}")
             return False
 
-    @retry(**JSON_RETRY_CONDITIONS)
+        @retry(**JSON_RETRY_CONDITIONS)
     async def create_study(self, name: str, pgn: str) -> str | None:
         """Создает Lichess Study (исследование) и возвращает ссылку на него."""
-        # Используем json= вместо data=, так как PGN имеет многострочный формат
-        payload = {"name": name, "pgn": pgn, "visibility": "unlisted"}
+        payload = {
+            "name": name,
+            "pgn": pgn,
+            "visibility": "unlisted",
+            # Обязательные поля для API Lichess
+            "computer": "everyone",
+            "explorer": "everyone",
+            "cloneable": "everyone",
+            "shareable": "everyone",
+            "chat": "everyone",
+        }
         try:
             async with self.lichess_session.post("/api/study", json=payload) as response:
                 if response.status != 200:
