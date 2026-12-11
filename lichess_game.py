@@ -285,7 +285,7 @@ class LichessGame:
         return LichessMove(move.uci(), self._offer_draw(), self._resign())
 
 
-        def get_pgn(self, result: str = "*") -> str:
+    def get_pgn(self, result: str = "*") -> str:
         """Генерирует PGN текущей партии с комментариями тренера и оценками."""
         game = chess.pgn.Game.from_board(self.board)
         game.headers["White"] = self.game_info.white_name
