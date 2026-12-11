@@ -121,37 +121,28 @@ class API:
     @retry(**JSON_RETRY_CONDITIONS)
     async def create_study(self, name: str, pgn: str) -> str | None:
         """Создает Lichess Study (исследование) и возвращает ссылку на него."""
-        payload = {
-            "name": name,
-            "pgn": pgn,
-            "visibility": "unlisted",
-            "computer": "everyone",
-            "explorer": "everyone",
-            "cloneable": "everyone",
-            "shareable": "everyone",
-            "chat": "everyone",
-        }
+        # Lichess ожидает PGN как файл, а не как строку в JSON
+        form_data = aiohttp.FormData()
+        form_data.add_field("name", name)
+        form_data.add_field("pgn", pgn, filename="game.pgn", content_type="application/x-chess-pgn")
+        form_data.add_field("visibility", "unlisted")
+    
         try:
-            async with self.lichess_session.post("/api/study", json=payload) as response:
+            async with self.lichess_session.post("/api/study", data=form_data) as response:
                 if response.status != 200:
                     error_text = await response.text()
                     print(f"❌ Ошибка создания студии (Код {response.status}): {error_text}")
                     return None
-                
                 json_response = await response.json()
-                
                 study_id = json_response.get("id")
                 study_url = json_response.get("url")
-                
                 if not study_url and study_id:
                     study_url = f"https://lichess.org/study/{study_id}"
-                    
                 print(f"✅ Студия успешно создана! Ссылка: {study_url}")
                 return study_url
-                
         except aiohttp.ClientResponseError as e:
             print(f"Create study error: {e}")
-            return None
+            return None 
     
     async def create_challenge(
         self, challenge_request: ChallengeRequest, queue: asyncio.Queue[ApiChallengeResponse]
