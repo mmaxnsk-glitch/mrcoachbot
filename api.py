@@ -118,15 +118,15 @@ class API:
             print(f"Add time error: {e}")
             return False
 
-    @retry(**JSON_RETRY_CONDITIONS)
+        @retry(**JSON_RETRY_CONDITIONS)
     async def create_study(self, name: str, pgn: str) -> str | None:
         """Создает Lichess Study (исследование) и возвращает ссылку на него."""
         form_data = aiohttp.FormData()
         form_data.add_field("name", name)
-        form_data.add_field("pgn", pgn, filename="game.pgn", content_type="application/x-chess-pgn")
+        # Отправляем PGN как обычный текст, без filename и content_type
+        form_data.add_field("pgn", pgn) 
         form_data.add_field("visibility", "unlisted")
         
-        # Lichess API требует явно указывать права доступа (иначе выдает 400)
         form_data.add_field("computer", "everyone")
         form_data.add_field("explorer", "everyone")
         form_data.add_field("shareable", "everyone")
