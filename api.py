@@ -125,7 +125,6 @@ class API:
             "name": name,
             "pgn": pgn,
             "visibility": "unlisted",
-            # Обязательные поля для API Lichess
             "computer": "everyone",
             "explorer": "everyone",
             "cloneable": "everyone",
@@ -140,12 +139,19 @@ class API:
                     return None
                 
                 json_response = await response.json()
-                print(f"✅ Студия успешно создана! Ссылка: {json_response.get('url')}")
-                return json_response.get("url")
+                
+                study_id = json_response.get("id")
+                study_url = json_response.get("url")
+                
+                if not study_url and study_id:
+                    study_url = f"https://lichess.org/study/{study_id}"
+                    
+                print(f"✅ Студия успешно создана! Ссылка: {study_url}")
+                return study_url
+                
         except aiohttp.ClientResponseError as e:
             print(f"Create study error: {e}")
             return None
-
     
     async def create_challenge(
         self, challenge_request: ChallengeRequest, queue: asyncio.Queue[ApiChallengeResponse]
