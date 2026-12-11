@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import time
+import os
 from typing import Any
 
 import aiohttp
@@ -49,6 +50,32 @@ class API:
 
     async def __aexit__(self, *_) -> None:
         await self.close()
+
+    async def send_pm_via_twink(self, username: str, text: str) -> bool:
+        """Отправляет личное сообщение от имени твинка через Lichess Inbox."""
+        twink_token = os.environ.get("PM_TWINK_TOKEN")
+        if not twink_token:
+            print("❌ Ошибка: PM_TWINK_TOKEN не найден в переменных окружения!")
+            return False
+
+        try:
+            async with aiohttp.ClientSession(
+                headers={"Authorization": f"Bearer {twink_token}"}
+            ) as session:
+                async with session.post(
+                    f"https://lichess.org/api/inbox/{username}",
+                    data={"text": text},
+                    timeout=aiohttp.ClientTimeout(total=5.0)
+                ) as response:
+                    if response.status != 200:
+                        error_text = await response.text()
+                        print(f"❌ Ошибка отправки PM (Код {response.status}): {error_text}")
+                        return False
+                    print(f"✅ PM успешно отправлено игроку {username} от имени твинка!")
+                    return True
+        except Exception as e:
+            print(f"❌ Сеть при отправке PM: {e}")
+            return False
 
     def append_user_agent(self, username: str) -> None:
         self.lichess_session.headers["User-Agent"] += f" user:{username}"
