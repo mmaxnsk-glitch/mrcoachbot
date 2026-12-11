@@ -118,7 +118,7 @@ class API:
             print(f"Add time error: {e}")
             return False
 
-        @retry(**JSON_RETRY_CONDITIONS)
+    @retry(**JSON_RETRY_CONDITIONS)
     async def create_study(self, name: str, pgn: str) -> str | None:
         """Создает Lichess Study (исследование) и возвращает ссылку на него."""
         form_data = aiohttp.FormData()
