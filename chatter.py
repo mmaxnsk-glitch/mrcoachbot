@@ -282,8 +282,7 @@ class Chatter:
     
     async def send_game_report(self) -> None:
         # Собираем статистику в одну строчку (лимит Lichess - 140 символов)
-        report = f"Game Report: Blunders: {self.lichess_game.blunders}, Mistakes: {self.lichess_game.mistakes}, Brilliant: {self.lichess_game.brilliant}. Hints used: {self.lichess_game.hints_used}."
-        
+        report = f"Game Report: Blunders: {self.lichess_game.blunders}, Mistakes: {self.lichess_game.mistakes}, Brilliant: {self.lichess_game.brilliant}, Great: {self.lichess_game.great_moves}. Hints used: {self.lichess_game.hints_used}."
         # Отправляем и игроку, и зрителям
         await self.api.send_chat_message(self.game_info.id_, "player", report)
         await self.api.send_chat_message(self.game_info.id_, "spectator", report)
@@ -426,15 +425,10 @@ class Chatter:
                     )
                     return
                 
-                board = self.lichess_game.board.copy()
-                best_move = None
-                for move in self.lichess_game.last_pv:
-                    if move in board.legal_moves:
-                        best_move = move
-                        break
+                # Вызываем движок напрямую для подсказки
+                san = await self.lichess_game.get_engine_hint()
                 
-                if best_move:
-                    san = board.san(best_move)
+                if san:
                     self.lichess_game.hints_used += 1
                     self.last_hint_fen = self.lichess_game.board.fen()
                     
