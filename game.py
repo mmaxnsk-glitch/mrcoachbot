@@ -124,6 +124,7 @@ class Game:
                         game_result = "1/2-1/2"
                         
                     pgn = lichess_game.get_pgn(game_result) # Передаем результат
+                    print(f"\n--- DEBUG PGN START ---\n{pgn}\n--- DEBUG PGN END ---\n")
                     opponent_name = info.black_name if lichess_game.is_white else info.white_name
                     
                     report_str = f"B:{lichess_game.blunders}, M:{lichess_game.mistakes}, Gr:{lichess_game.great_moves}"
