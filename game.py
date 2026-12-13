@@ -131,13 +131,14 @@ class Game:
                     
                     # 🔥 СОЗДАЕМ КРАСИВЫЙ ТЕКСТОВЫЙ ОТЧЕТ
                     summary_text = (
-                        f"### 📊 Game Summary\n\n"
-                        f"**Result:** {game_result}\n\n"
-                        f"**Your Performance:**\n"
-                        f"- 💀 **Blunders:** {lichess_game.blunders}\n"
-                        f"- ⚠️ **Mistakes:** {lichess_game.mistakes}\n"
-                        f"- 🌟 **Great Moves:** {lichess_game.great_moves}\n"
-                        f"- 💡 **Hints Used:** {lichess_game.hints_used}\n\n"
+                        f"📊 GAME SUMMARY\n"
+                        f"━━━━━━━━━━━━━━━━━━━━\n\n"
+                        f"🏆 Result: {game_result}\n\n"
+                        f"📈 YOUR PERFORMANCE:\n"
+                        f"   💀 Blunders: {lichess_game.blunders}\n"
+                        f"   ⚠️ Mistakes: {lichess_game.mistakes}\n"
+                        f"   🌟 Great Moves: {lichess_game.great_moves}\n"
+                        f"   💡 Hints Used: {lichess_game.hints_used}\n\n"
                     )
                     
                     # Добавляем список зевков, если они были
