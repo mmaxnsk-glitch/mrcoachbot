@@ -268,42 +268,32 @@ class LichessGame:
                     blunder_move_uci = self.board.peek().uci()
 
                 # Формируем визуальные стрелки (R - красная, G - зеленая)
+                # ВАЖНО: ставим их в НАЧАЛО комментария и добавляем пробел после
                 arrows = ""
                 if blunder_move_uci and best_move_uci:
-                    arrows = f" [%cal R{blunder_move_uci[:2]}{blunder_move_uci[2:]},G{best_move_uci[:2]}{best_move_uci[2:]}]"
+                    arrows = f"[%cal R{blunder_move_uci[:2]}{blunder_move_uci[2:]},G{best_move_uci[:2]}{best_move_uci[2:]}] "
 
                 if loss >= 300:
-                    self.coach_message = f"Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns.{arrows}"
+                    self.coach_message = f"{arrows}Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns."
                     self.blunders += 1
                     temp_board = self.board.copy()
                     if temp_board.move_stack:
                         temp_board.pop()
                     self.puzzles_fens.append(temp_board.fen())
                 elif loss >= 150: 
-                    self.coach_message = f"Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns.{arrows}"
+                    self.coach_message = f"{arrows}Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns."
                     self.mistakes += 1
                 elif loss <= -300:
-                    self.coach_message = f"Move {self.board.fullmove_number}: Brilliant move! You completely turned the tables!{arrows}"
+                    self.coach_message = f"{arrows}Move {self.board.fullmove_number}: Brilliant move! You completely turned the tables!"
                     self.brilliant += 1
                 elif loss <= -100:
-                    self.coach_message = f"Move {self.board.fullmove_number}: Great move! You improved your position significantly.{arrows}"
+                    self.coach_message = f"{arrows}Move {self.board.fullmove_number}: Great move! You improved your position significantly."
                     self.great_moves += 1
                 
                 if self.coach_message:
                     self.comments_history[len(self.board.move_stack)] = self.coach_message
             self.scores.append(info["score"])
         # -----------------------
-
-        message = f"Engine:  {self._format_move(move):14} {self._format_engine_info(info)}"
-        print(message)
-        self.last_message = message
-        self.last_pv = info.get("pv", [])
-
-        self.board.push(move)
-        if len(self.board.move_stack) <= 2:
-            await self.engine.start_pondering(self.board)
-
-        return LichessMove(move.uci(), self._offer_draw(), self._resign())
 
 
     def get_pgn(self, result: str = "*") -> str:
