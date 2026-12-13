@@ -86,6 +86,53 @@ class API:
         except Exception as e:
             print(f"❌ Сеть при отправке PM: {e}")
             return False
+
+    async def create_challenge(
+        self, challenge_request: ChallengeRequest, queue: asyncio.Queue[ApiChallengeResponse]
+    ) -> None:
+        try:
+            async with self.lichess_session.post(
+                f"/api/challenge/{challenge_request.opponent_username}",
+                data={
+                    "rated": "true" if challenge_request.rated else "false",
+                    "clock.limit": challenge_request.initial_time,
+                    "clock.increment": challenge_request.increment,
+                    "color": challenge_request.color,
+                    "variant": challenge_request.variant,
+                    "keepAliveStream": "true",
+                },
+                timeout=aiohttp.ClientTimeout(total=challenge_request.timeout),
+            ) as response:
+                if response.status != 200:
+                    json_response: dict[str, Any] = await response.json()
+                    queue.put_nowait(
+                        ApiChallengeResponse(
+                            error=json_response.get("error"),
+                            invalid_initial="clock.limit" in json_response,
+                            invalid_increment="clock.increment" in json_response,
+                            has_reached_rate_limit=response.status == 429,
+                            wait_seconds=json_response.get("ratelimit", {}).get("seconds"),
+                        )
+                    )
+                    return
+
+                async for line in response.content:
+                    if not line.strip():
+                        continue
+
+                    data: dict[str, Any] = json.loads(line)
+                    queue.put_nowait(
+                        ApiChallengeResponse(
+                            challenge_id=data.get("id"),
+                            was_accepted=data.get("done") == "accepted",
+                            was_declined=data.get("done") == "declined",
+                        )
+                    )
+
+        except (aiohttp.ClientError, json.JSONDecodeError) as e:
+            queue.put_nowait(ApiChallengeResponse(error=str(e)))
+        except TimeoutError:
+            queue.put_nowait(ApiChallengeResponse(has_timed_out=True))
     
     def append_user_agent(self, username: str) -> None:
         self.lichess_session.headers["User-Agent"] += f" user:{username}"
