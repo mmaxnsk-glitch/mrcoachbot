@@ -124,22 +124,21 @@ class Game:
                         game_result = "1/2-1/2"
                         
                     pgn = lichess_game.get_pgn(game_result) # Передаем результат
-                    print(f"\n--- DEBUG PGN START ---\n{pgn}\n--- DEBUG PGN END ---\n")
                     opponent_name = info.black_name if lichess_game.is_white else info.white_name
                     
                     report_str = f"B:{lichess_game.blunders}, M:{lichess_game.mistakes}, Gr:{lichess_game.great_moves}"
                     study_name = f"Coach Review: {self.username} vs {opponent_name} ({report_str})"
                     
-                    study_url = await self.api.create_study(study_name, pgn)
+                    # 🔥 ПЕРЕДАЕМ СПИСОК FEN'ОВ ТРЕТЬИМ АРГУМЕНТОМ
+                    study_url = await self.api.create_study(study_name, pgn, lichess_game.puzzles_fens)
                     
                     if study_url:
-                        # 🔥 Отправляем ТОЛЬКО в личку через твинка
+                        # Отправляем ТОЛЬКО в личку через твинка
                         await self.api.send_pm_via_twink(
                             opponent_name, 
                             f"GG! Here is your study with my coaching notes: {study_url}"
                         )
                     else:
-                        # Если студия не создалась, просто пишем об этом в консоль (логи GitHub)
                         print("❌ Не удалось создать студию для игрока.")
                 # ----------------------
                 await chatter.send_goodbyes()
