@@ -294,6 +294,16 @@ class LichessGame:
                     self.comments_history[len(self.board.move_stack)] = self.coach_message
             self.scores.append(info["score"])
         # -----------------------
+        message = f"Engine:  {self._format_move(move):14} {self._format_engine_info(info)}"
+        print(message)
+        self.last_message = message
+        self.last_pv = info.get("pv", [])
+
+        self.board.push(move)
+        if len(self.board.move_stack) <= 2:
+            await self.engine.start_pondering(self.board)
+
+        return LichessMove(move.uci(), self._offer_draw(), self._resign())
 
 
     def get_pgn(self, result: str = "*") -> str:
