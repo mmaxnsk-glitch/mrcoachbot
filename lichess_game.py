@@ -79,6 +79,7 @@ class LichessGame:
         self.great_moves = 0
         self.hints_used = 0
         self.comments_history: dict[int, str] = {}
+        self.puzzles_fens: list[str] = []
 
     @classmethod
     async def acreate(
@@ -259,6 +260,10 @@ class LichessGame:
                 if loss >= 300:
                     self.coach_message = f"Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns."
                     self.blunders += 1
+                    temp_board = self.board.copy()
+                    if temp_board.move_stack:
+                        temp_board.pop()
+                    self.puzzles_fens.append(temp_board.fen())
                 elif loss >= 150: 
                     self.coach_message = f"Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns."
                     self.mistakes += 1
