@@ -53,24 +53,28 @@ class API:
 
     async def send_pm_via_twink(self, username: str, text: str) -> bool:
         twink_token = os.environ.get("PM_TWINK_TOKEN")
+        # Пробуем передать токен бота как destToken для подтверждения связи
+        bot_token = self.lichess_session.headers.get("Authorization", "").replace("Bearer ", "")
+        
         if not twink_token:
             print("❌ Ошибка: PM_TWINK_TOKEN не найден!")
             return False
 
-        print(f"DEBUG: PM получатель: '{username}' (длина: {len(username)}), текст: '{text[:50]}...'")
-    
         try:
-            # Создаем сессию с правильными заголовками
             async with aiohttp.ClientSession(
                 headers={
                     "Authorization": f"Bearer {twink_token}",
                     "User-Agent": "MrCoachBot-PM-Sender/1.0"
                 }
             ) as session:
-                # Передаем текст как словарь с ключом "text"
+                # Добавляем destToken (токен бота) в данные
+                payload = {
+                    "text": text,
+                    "destToken": bot_token 
+                }
                 async with session.post(
                     f"https://lichess.org/inbox/{username}",
-                    data={"text": text}, 
+                    data=payload,
                     timeout=aiohttp.ClientTimeout(total=5.0)
                 ) as response:
                     if response.status != 200:
