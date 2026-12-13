@@ -186,21 +186,29 @@ class API:
         except Exception as e:
             print(f"Import PGN error: {e}")
 
-        # 3. Импортируем задачи (Puzzles)
+                # 3. Импортируем задачи (Puzzles)
         if puzzles:
             print(f"DEBUG: Импортируем {len(puzzles)} задач...")
             for i, fen in enumerate(puzzles):
                 puzzle_pgn = f'[Event "Puzzle {i+1}"]\n[FEN "{fen}"]\n[SetUp "1"]\n\n*\n'
+                
+                # 🔥 ДИАГНОСТИКА: Выводим PGN в консоль
+                print(f"\n--- DEBUG PUZZLE {i+1} PGN ---\n{puzzle_pgn}\n-----------------------------\n")
+                
                 try:
                     async with self.lichess_session.post(
                         f"/api/study/{study_id}/import-pgn", 
-                        json={"pgn": puzzle_pgn, "name": f"Puzzle #{i+1} (Find the best move)"}
+                        data={"pgn": puzzle_pgn, "name": f"Puzzle #{i+1} (Find the best move)"}
                     ) as response:
                         if response.status != 200:
-                            print(f"❌ Ошибка импорта задачи {i+1}: {await response.text()}")
+                            error_text = await response.text()
+                            print(f"❌ Ошибка импорта задачи {i+1} (Код {response.status}): {error_text}")
+                        else:
+                            print(f"✅ Задача {i+1} успешно добавлена!")
                 except Exception as e:
                     print(f"Import puzzle error: {e}")
-
+                
+                await asyncio.sleep(1.5) 
         return study_url
     
     async def create_challenge(
