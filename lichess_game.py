@@ -267,27 +267,30 @@ class LichessGame:
                 if len(self.board.move_stack) > 0:
                     blunder_move_uci = self.board.peek().uci()
 
-                # Формируем визуальные стрелки (R - красная, G - зеленая)
-                # ВАЖНО: ставим их в НАЧАЛО комментария и добавляем пробел после
+                # Формируем визуальные стрелки
                 arrows = ""
                 if blunder_move_uci and best_move_uci:
-                    arrows = f"[%cal R{blunder_move_uci[:2]}{blunder_move_uci[2:]},G{best_move_uci[:2]}{best_move_uci[2:]}] "
+                    # Ставим стрелки В КОНЕЦ и отделяем пробелом
+                    arrows = f" [%cal R{blunder_move_uci},G{best_move_uci}]"
+                    print(f"DEBUG: Сгенерированы стрелки: {arrows}")
+                else:
+                    print(f"DEBUG: Стрелки не созданы (blunder: '{blunder_move_uci}', best: '{best_move_uci}')")
 
                 if loss >= 300:
-                    self.coach_message = f"{arrows}Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns."
+                    self.coach_message = f"Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns.{arrows}"
                     self.blunders += 1
                     temp_board = self.board.copy()
                     if temp_board.move_stack:
                         temp_board.pop()
                     self.puzzles_fens.append(temp_board.fen())
                 elif loss >= 150: 
-                    self.coach_message = f"{arrows}Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns."
+                    self.coach_message = f"Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns.{arrows}"
                     self.mistakes += 1
                 elif loss <= -300:
-                    self.coach_message = f"{arrows}Move {self.board.fullmove_number}: Brilliant move! You completely turned the tables!"
+                    self.coach_message = f"Move {self.board.fullmove_number}: Brilliant move! You completely turned the tables!{arrows}"
                     self.brilliant += 1
                 elif loss <= -100:
-                    self.coach_message = f"{arrows}Move {self.board.fullmove_number}: Great move! You improved your position significantly."
+                    self.coach_message = f"Move {self.board.fullmove_number}: Great move! You improved your position significantly.{arrows}"
                     self.great_moves += 1
                 
                 if self.coach_message:
