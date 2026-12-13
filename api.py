@@ -57,16 +57,22 @@ class API:
             print("❌ Ошибка: PM_TWINK_TOKEN не найден!")
             return False
 
-        # Логируем точное имя пользователя и длину текста
         print(f"DEBUG: PM получатель: '{username}' (длина: {len(username)}), текст: '{text[:50]}...'")
     
         try:
+            # Создаем сессию с правильными заголовками (Authorization + User-Agent)
             async with aiohttp.ClientSession(
-                headers={"Authorization": f"Bearer {twink_token}"}
+                headers={
+                    "Authorization": f"Bearer {twink_token}",
+                    "User-Agent": "MrCoachBot-PM-Sender/1.0"
+                }
             ) as session:
+                # 1. Убираем /api/ из URL
+                # 2. Передаем текст как строку data=text, а не словарь
                 async with session.post(
-                    f"https://lichess.org/api/inbox/{username}",
-                    data={"text": text},
+                    f"https://lichess.org/inbox/{username}",
+                    data=text,
+                    headers={"Content-Type": "text/plain"}, # Указываем, что это текст
                     timeout=aiohttp.ClientTimeout(total=5.0)
                 ) as response:
                     if response.status != 200:
