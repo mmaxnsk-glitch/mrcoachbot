@@ -60,19 +60,17 @@ class API:
         print(f"DEBUG: PM получатель: '{username}' (длина: {len(username)}), текст: '{text[:50]}...'")
     
         try:
-            # Создаем сессию с правильными заголовками (Authorization + User-Agent)
+            # Создаем сессию с правильными заголовками
             async with aiohttp.ClientSession(
                 headers={
                     "Authorization": f"Bearer {twink_token}",
                     "User-Agent": "MrCoachBot-PM-Sender/1.0"
                 }
             ) as session:
-                # 1. Убираем /api/ из URL
-                # 2. Передаем текст как строку data=text, а не словарь
+                # Передаем текст как словарь с ключом "text"
                 async with session.post(
                     f"https://lichess.org/inbox/{username}",
-                    data=text,
-                    headers={"Content-Type": "text/plain"}, # Указываем, что это текст
+                    data={"text": text}, 
                     timeout=aiohttp.ClientTimeout(total=5.0)
                 ) as response:
                     if response.status != 200:
