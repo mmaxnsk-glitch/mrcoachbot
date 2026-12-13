@@ -156,8 +156,8 @@ class API:
             return False
 
     @retry(**JSON_RETRY_CONDITIONS)
-    async def create_study(self, name: str, pgn: str, puzzles: list[str] = []) -> str | None:
-        """Создает Lichess Study, импортирует партию и задачи из зевков."""
+    async def create_study(self, name: str, pgn: str, puzzles: list[str] = [], summary_text: str = "") -> str | None:
+        """Создает Lichess Study, импортирует Summary, партию и задачи из зевков."""
         # 1. Создаем пустую студию
         create_payload = {
             "name": name, "visibility": "unlisted", "computer": "everyone",
@@ -178,85 +178,60 @@ class API:
             print(f"Create study error: {e}")
             return None
 
-        # 2. Импортируем основную партию
+        # 2. Импортируем текстовую главу (Game Summary)
+        if summary_text:
+            summary_pgn = (
+                f'[Event "Game Summary"]\n[Site "MrCoachBot"]\n[Date "????.??.??"]\n'
+                f'[Round "-"]\n[White "Analysis"]\n[Black "Analysis"]\n[Result "*"]\n'
+                f'[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]\n\n'
+                f'{{{summary_text}}}\n*\n'
+            )
+            try:
+                async with self.lichess_session.post(
+                    f"/api/study/{study_id}/import-pgn", 
+                    data={"pgn": summary_pgn, "name": "Game Summary"}
+                ) as response:
+                    if response.status != 200:
+                        print(f"❌ Ошибка импорта Summary: {await response.text()}")
+                    else:
+                        print("✅ Summary успешно добавлен!")
+            except Exception as e:
+                print(f"Import Summary error: {e}")
+
+        # 3. Импортируем основную партию
         try:
-            async with self.lichess_session.post(f"/api/study/{study_id}/import-pgn", json={"pgn": pgn, "name": "Game Review"}) as response:
+            async with self.lichess_session.post(f"/api/study/{study_id}/import-pgn", data={"pgn": pgn, "name": "Game Review"}) as response:
                 if response.status != 200:
                     print(f"❌ Ошибка импорта партии: {await response.text()}")
+                else:
+                    print("✅ Партия успешно добавлена!")
         except Exception as e:
             print(f"Import PGN error: {e}")
 
-                # 3. Импортируем задачи (Puzzles)
+        # 4. Импортируем задачи (Puzzles)
         if puzzles:
             print(f"DEBUG: Импортируем {len(puzzles)} задач...")
             for i, fen in enumerate(puzzles):
-                puzzle_pgn = f'[Event "Puzzle {i+1}"]\n[FEN "{fen}"]\n[SetUp "1"]\n\n*\n'
-                
-                # 🔥 ДИАГНОСТИКА: Выводим PGN в консоль
-                print(f"\n--- DEBUG PUZZLE {i+1} PGN ---\n{puzzle_pgn}\n-----------------------------\n")
-                
+                puzzle_pgn = (
+                    f'[Event "Puzzle {i+1}"]\n[Site "MrCoachBot"]\n[Date "????.??.??"]\n'
+                    f'[Round "-"]\n[White "Find the best move"]\n[Black "Find the best move"]\n[Result "*"]\n'
+                    f'[FEN "{fen}"]\n[SetUp "1"]\n\n*\n'
+                )
                 try:
                     async with self.lichess_session.post(
                         f"/api/study/{study_id}/import-pgn", 
-                        data={"pgn": puzzle_pgn, "name": f"Puzzle #{i+1} (Find the best move)"}
+                        data={"pgn": puzzle_pgn, "name": f"Puzzle #{i+1}"}
                     ) as response:
                         if response.status != 200:
-                            error_text = await response.text()
-                            print(f"❌ Ошибка импорта задачи {i+1} (Код {response.status}): {error_text}")
+                            print(f"❌ Ошибка импорта задачи {i+1}: {await response.text()}")
                         else:
                             print(f"✅ Задача {i+1} успешно добавлена!")
                 except Exception as e:
                     print(f"Import puzzle error: {e}")
                 
                 await asyncio.sleep(1.5) 
+
         return study_url
-    
-    async def create_challenge(
-        self, challenge_request: ChallengeRequest, queue: asyncio.Queue[ApiChallengeResponse]
-    ) -> None:
-        try:
-            async with self.lichess_session.post(
-                f"/api/challenge/{challenge_request.opponent_username}",
-                data={
-                    "rated": "true" if challenge_request.rated else "false",
-                    "clock.limit": challenge_request.initial_time,
-                    "clock.increment": challenge_request.increment,
-                    "color": challenge_request.color,
-                    "variant": challenge_request.variant,
-                    "keepAliveStream": "true",
-                },
-                timeout=aiohttp.ClientTimeout(total=challenge_request.timeout),
-            ) as response:
-                if response.status != 200:
-                    json_response: dict[str, Any] = await response.json()
-                    queue.put_nowait(
-                        ApiChallengeResponse(
-                            error=json_response.get("error"),
-                            invalid_initial="clock.limit" in json_response,
-                            invalid_increment="clock.increment" in json_response,
-                            has_reached_rate_limit=response.status == 429,
-                            wait_seconds=json_response.get("ratelimit", {}).get("seconds"),
-                        )
-                    )
-                    return
-
-                async for line in response.content:
-                    if not line.strip():
-                        continue
-
-                    data: dict[str, Any] = json.loads(line)
-                    queue.put_nowait(
-                        ApiChallengeResponse(
-                            challenge_id=data.get("id"),
-                            was_accepted=data.get("done") == "accepted",
-                            was_declined=data.get("done") == "declined",
-                        )
-                    )
-
-        except (aiohttp.ClientError, json.JSONDecodeError) as e:
-            queue.put_nowait(ApiChallengeResponse(error=str(e)))
-        except TimeoutError:
-            queue.put_nowait(ApiChallengeResponse(has_timed_out=True))
 
     @retry(**BASIC_RETRY_CONDITIONS)
     async def decline_challenge(self, challenge_id: str, reason: DeclineReason) -> bool:
