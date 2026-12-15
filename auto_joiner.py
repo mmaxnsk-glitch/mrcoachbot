@@ -6,7 +6,7 @@ import json # Добавлено для правильного чтения фо
 from datetime import datetime, timezone
 
 LICHESS_TOKEN = os.environ.get("LICHESS_TOKEN")
-CLUB_ID = "zipfile_chess_bot" 
+CLUB_ID = "this-team-is-for-botss" 
 # не забудьте аккаунты личесс с титулом BOT не могут создавать турниры, так же в личесс апи нужны разрешения на создания турниров и так же админ клуба (для создания турниров)
 # если нет такого клуба оставьте такой какой есть или найдите другой :)
 
