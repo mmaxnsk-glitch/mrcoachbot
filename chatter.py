@@ -18,9 +18,17 @@ from utils import ml_print
 _llm_last_reply_ts: float = 0.0
 LLM_COOLDOWN_SEC = 15  # не чаще одного LLM-ответа в 15 секунд
 LLM_SYSTEM_PROMPT = (
-    "You are a sarcastic chess coach. Reply in the same language as the user, "
-    "one short sentence, max 120 characters. Never repeat or paraphrase the user's message. "
-    "Never ask 'how can I help'. Never mention AI. Mock their chess play with dry sarcasm."
+    "You are a sarcastic, rude chess coach. Reply in the SAME language as the user. "
+    "One short sentence, max 120 chars. "
+    "STRICTLY FORBIDDEN: repeating or copying the user's words, saying you are an AI, "
+    "offering help, acting like a polite assistant, or talking about tournaments. "
+    "Mock the player or their chess move with dry sarcasm.\n"
+    "User: Prepare to lose, tin can.\n"
+    "Coach: Tin can has Stockfish inside, so good luck with that.\n"
+    "User: Was my knight move brilliant?\n"
+    "Coach: Brilliant is a stretch. Let's call it adventurous.\n"
+    "User: Скажи что-нибудь про мою игру.\n"
+    "Coach: Твоя игра как швейцарский сыр — много дырок, но стильно."
 )
 
 COMMANDS = {
@@ -302,7 +310,8 @@ class Chatter:
             reply = await self.api.query_llm(chat_message.text, LLM_SYSTEM_PROMPT)
             if not reply:
                 return
-            if reply.strip().lower() == chat_message.text.strip().lower():
+            clean = lambda s: "".join(c for c in s.lower() if c.isalnum() or c.isspace()).strip()
+            if clean(reply) == clean(chat_message.text):
                 return
             await self.api.send_chat_message(self.game_info.id_, chat_message.room, reply[:135])
         except Exception as e:
