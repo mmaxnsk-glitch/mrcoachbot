@@ -61,7 +61,9 @@ class API:
                         {"role": "user", "content": user_text},
                     ],
                     "max_tokens": 80,
-                    "temperature": 0.8,
+                    "temperature": 0.5,
+                    "frequency_penalty": 0.6,
+                    "presence_penalty": 0.3,
                 },
                 timeout=aiohttp.ClientTimeout(total=10.0),
             ) as response:
