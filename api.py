@@ -45,6 +45,34 @@ class API:
         )
         self.external_session = aiohttp.ClientSession(headers={"User-Agent": f"BotLi/{config.version}"})
 
+    async def query_llm(self, user_text: str, system_prompt: str) -> str | None:
+        """
+        Запрос к локальному Ollama (OpenAI-совместимый API).
+        Возвращает ответ, обрезанный до 135 символов (Lichess режет >140),
+        либо None при ошибке/таймауте.
+        """
+        try:
+            async with self.external_session.post(
+                "http://localhost:11434/v1/chat/completions",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_text},
+                    ],
+                    "max_tokens": 80,
+                    "temperature": 0.8,
+                },
+                timeout=aiohttp.ClientTimeout(total=3.0),
+            ) as response:
+                response.raise_for_status()
+                data = await response.json()
+                content = data["choices"][0]["message"]["content"].strip()
+                return content[:135] if content else None
+        except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, IndexError, json.JSONDecodeError) as e:
+            print(f"LLM error: {e}")
+            return None
+
     async def __aenter__(self) -> "API":
         return self
 
