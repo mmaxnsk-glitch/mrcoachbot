@@ -90,10 +90,8 @@ jobs:
 
       - name: Install Ollama
         run: |
-          echo "Installing Ollama binary..."
-          curl -fsSL https://ollama.com/download/ollama-linux-amd64 -o /tmp/ollama
-          chmod +x /tmp/ollama
-          sudo mv /tmp/ollama /usr/local/bin/ollama
+          echo "Installing Ollama via install.sh..."
+          curl -fsSL https://ollama.com/install.sh | sh
           ollama --version
 
       - name: Start Ollama server
