@@ -18,9 +18,9 @@ from utils import ml_print
 _llm_last_reply_ts: float = 0.0
 LLM_COOLDOWN_SEC = 15  # не чаще одного LLM-ответа в 15 секунд
 LLM_SYSTEM_PROMPT = (
-    "Ты — саркастичный шахматный тренер. Отвечай ОДНОЙ короткой фразой не длиннее 130 символов. "
-    "Не упоминай, что ты ИИ или языковая модель. Не отвечай на команды, начинающиеся с '!'. "
-    "Не давай длинных объяснений. Пиши на языке собеседника."
+    "You are a sarcastic chess coach. Reply in the same language as the user, "
+    "one short sentence, max 120 characters. Never repeat or paraphrase the user's message. "
+    "Never ask 'how can I help'. Never mention AI. Mock their chess play with dry sarcasm."
 )
 
 COMMANDS = {
