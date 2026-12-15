@@ -79,6 +79,47 @@ jobs:
           wget -q -P engines/ https://github.com/mmaxnsk-glitch/mrcoachbot/releases/download/v1.0-nnue/racingkings-636b95f085e3.nnue
           echo "✅ NNUE files downloaded successfully!"
 
+      
+      - name: Cache Ollama models
+        uses: actions/cache@v4
+        with:
+          path: ~/.ollama
+          key: ollama-qwen2.5-0.5b-v1
+          restore-keys: |
+            ollama-qwen2.5-0.5b-
+
+      - name: Install Ollama
+        run: |
+          echo "Installing Ollama binary..."
+          curl -fsSL https://ollama.com/download/ollama-linux-amd64 -o /tmp/ollama
+          chmod +x /tmp/ollama
+          sudo mv /tmp/ollama /usr/local/bin/ollama
+          ollama --version
+
+      - name: Start Ollama server
+        run: |
+          echo "Starting Ollama server..."
+          nohup ollama serve > /tmp/ollama.log 2>&1 &
+          echo "Waiting for Ollama to be ready..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:11434/api/tags > /dev/null 2>&1; then
+              echo "✅ Ollama is up and running"
+              exit 0
+            fi
+            echo "  waiting... ($i/30)"
+            sleep 2
+          done
+          echo "❌ Ollama failed to start. Log:"
+          cat /tmp/ollama.log
+          exit 1
+
+      - name: Pull LLM model
+        run: |
+          echo "Pulling qwen2.5:0.5b..."
+          ollama pull qwen2.5:0.5b
+          echo "✅ Model ready:"
+          ollama list
+      
       - name: Inject Lichess Bot Token
         env:
           LICHESS_TOKEN: ${{ secrets.LICHESS_TOKEN }}
