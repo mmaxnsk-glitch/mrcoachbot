@@ -1,6 +1,8 @@
 import math
 import random
+import asyncio
 import os
+import time
 import platform
 from collections import defaultdict
 
@@ -11,6 +13,15 @@ from botli_dataclasses import ChatMessage, GameInformation
 from config import Config
 from lichess_game import LichessGame
 from utils import ml_print
+
+# --- LLM ---
+_llm_last_reply_ts: float = 0.0
+LLM_COOLDOWN_SEC = 15  # не чаще одного LLM-ответа в 15 секунд
+LLM_SYSTEM_PROMPT = (
+    "Ты — саркастичный шахматный тренер. Отвечай ОДНОЙ короткой фразой не длиннее 130 символов. "
+    "Не упоминай, что ты ИИ или языковая модель. Не отвечай на команды, начинающиеся с '!'. "
+    "Не давай длинных объяснений. Пиши на языке собеседника."
+)
 
 COMMANDS = {
     "challenge": "Shows time controls and game modes the bot accepts in challenges.",
@@ -264,6 +275,7 @@ class Chatter:
             if any(word in text_lower for word in ["ai", "chatgpt", "robot"]):
                 await self.api.send_chat_message(self.game_info.id_, chat_message.room, "I am a simple Python script playing Stockfish. No ChatGPT here, just chess and sarcasm. 🤖")
                 return
+            await self._maybe_llm_reply(chat_message)
         # --------------------
 
         if chat_message.text.startswith("!"):
@@ -275,6 +287,36 @@ class Chatter:
 
         for room in self.print_eval_rooms:
             await self._send_last_message(room)
+
+    async def _maybe_llm_reply(self, chat_message: ChatMessage) -> None:
+        """Fallback-ответ через локальную LLM. Только casual, с лимитом частоты.
+        Запрос уходит в фон, чтобы не блокировать обработку ходов."""
+        global _llm_last_reply_ts
+
+        # только игроку, зрители не тратят LLM и не крадут кулдаун
+        if chat_message.room != "player":
+            return
+
+        # только casual-игры
+        if self.game_info.rated or self.game_info.tournament_id is not None:
+            return
+
+        # лимит частоты
+        now = time.time()
+        if now - _llm_last_reply_ts < LLM_COOLDOWN_SEC:
+            return
+
+        _llm_last_reply_ts = now  # бронируем окно сразу, до запроса
+        asyncio.create_task(self._llm_reply_task(chat_message))
+
+    async def _llm_reply_task(self, chat_message: ChatMessage) -> None:
+        try:
+            reply = await self.api.query_llm(chat_message.text, LLM_SYSTEM_PROMPT)
+            if not reply:
+                return
+            await self.api.send_chat_message(self.game_info.id_, chat_message.room, reply[:135])
+        except Exception as e:
+            print(f"LLM task error: {e}")
             
     async def comment_on_opening(self, opening_key: str, room: str) -> None:
         # Просто берем шутку по ключу напрямую
