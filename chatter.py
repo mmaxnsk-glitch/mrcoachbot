@@ -302,6 +302,8 @@ class Chatter:
             reply = await self.api.query_llm(chat_message.text, LLM_SYSTEM_PROMPT)
             if not reply:
                 return
+            if reply.strip().lower() == chat_message.text.strip().lower():
+                return
             await self.api.send_chat_message(self.game_info.id_, chat_message.room, reply[:135])
         except Exception as e:
             print(f"LLM task error: {e}")
