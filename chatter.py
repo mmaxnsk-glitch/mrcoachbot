@@ -263,18 +263,6 @@ class Chatter:
 
         # --- УМНЫЕ ОТВЕТЫ ---
         if not text_lower.startswith("!"):
-            if any(word in text_lower for word in ["hello", "hi", "hey", "привет"]):
-                await self.api.send_chat_message(self.game_info.id_, chat_message.room, f"Hello {chat_message.username}! I am a chess bot. Type !help to see my commands.")
-                return
-            if any(word in text_lower for word in ["teach", "coach", "learn", "help me"]):
-                await self.api.send_chat_message(self.game_info.id_, chat_message.room, "I am always watching! Make a move and I will comment on your mistakes. (Casual only)")
-                return
-            if any(word in text_lower for word in ["rating", "elo", "level"]):
-                await self.api.send_chat_message(self.game_info.id_, chat_message.room, f"My current rating is {self.game_info.white_rating if self.lichess_game.is_white else self.game_info.black_rating}. Use !skilllevel to change my strength.")
-                return
-            if any(word in text_lower for word in ["ai", "chatgpt", "robot"]):
-                await self.api.send_chat_message(self.game_info.id_, chat_message.room, "I am a simple Python script playing Stockfish. No ChatGPT here, just chess and sarcasm. 🤖")
-                return
             await self._maybe_llm_reply(chat_message)
         # --------------------
 
