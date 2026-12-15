@@ -63,7 +63,7 @@ class API:
                     "max_tokens": 80,
                     "temperature": 0.8,
                 },
-                timeout=aiohttp.ClientTimeout(total=3.0),
+                timeout=aiohttp.ClientTimeout(total=10.0),
             ) as response:
                 response.raise_for_status()
                 data = await response.json()
