@@ -55,15 +55,14 @@ class API:
             async with self.external_session.post(
                 "http://localhost:11434/v1/chat/completions",
                 json={
-                    "model": "qwen2.5:0.5b",
+                    "model": "qwen2.5:3b",
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_text},
                     ],
-                    "max_tokens": 80,
-                    "temperature": 0.5,
-                    "frequency_penalty": 0.6,
-                    "presence_penalty": 0.3,
+                    "max_tokens": 60,
+                    "temperature": 0.4,
+                    "frequency_penalty": 0.8,
                 },
                 timeout=aiohttp.ClientTimeout(total=10.0),
             ) as response:
