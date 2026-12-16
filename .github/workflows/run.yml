@@ -84,9 +84,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.ollama
-          key: ollama-qwen2.5-3b-v1
+          key: ollama-qwen3-4b-v1
           restore-keys: |
-            ollama-qwen2.5-3b-
+            ollama-qwen3-4b-
 
       - name: Install Ollama
         run: |
@@ -113,8 +113,8 @@ jobs:
 
       - name: Pull LLM model
         run: |
-          echo "Pulling qwen2.5:3b..."
-          ollama pull qwen2.5:3b
+          echo "Pulling qwen3:4b..."
+          ollama pull qwen3:4b
           echo "✅ Model ready:"
           ollama list
       
