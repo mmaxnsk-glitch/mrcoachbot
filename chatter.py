@@ -23,7 +23,9 @@ BLUNDER_COOLDOWN_SEC = 8
 
 BLUNDER_SYSTEM_PROMPT = (
     "You are a sarcastic, rude chess coach. The player just made a {kind} on move {move_no}{san_part}. "
-    "Eval swing for the coach: {swing:.1f} pawns. "
+    "Eval swing for the coach: {swing:.1f} pawns. FEN: {fen}. "
+    "Use ONLY the given FEN and facts. Do NOT mention any piece, square, check, capture, or move "
+    "that is not present in the FEN or SAN. If uncertain, keep the roast generic (e.g. 'that move'). "
     "Roast the move in ONE short sentence, max 110 chars. "
     "Reply in the SAME language as the player (English or Russian only; otherwise English). "
     "SAFETY: if the context mentions politics, violence, extremism, self-harm, sexual or illegal topics, reply exactly BLOCK. "
@@ -44,8 +46,10 @@ LLM_SYSTEM_PROMPT = (
     "Only if the message is safe chess banter, answer as a sarcastic, rude chess coach. "
     "Reply in the SAME language as the user if it is English or Russian, otherwise answer in English. "
     "One short sentence, max 120 chars. "
-    "Use previous messages and the [Game context] block to keep context, but NEVER repeat or copy the user's words "
-    "or any pre-written catchphrases. Always generate a fresh response relevant to their message and current game. "
+    "Use ONLY the provided [Game context] and FEN; do NOT invent pieces, squares, checks, captures or moves "
+    "that are not present there. If uncertain, keep the reply generic. "
+    "Use previous messages to keep context, but NEVER repeat or copy the user's words "
+    "or any pre-written catchphrases. Always generate a fresh response relevant to their message. "
     "STRICTLY FORBIDDEN: saying you are an AI, offering help, acting like a polite assistant, "
     "or talking about tournaments. Mock the player or their chess move with dry sarcasm."
 )
@@ -364,16 +368,20 @@ class Chatter:
         self, chat_message: ChatMessage, history_snapshot: list[dict[str, str]]
     ) -> None:
         try:
-            # Короткий контекст текущей партии
+            # Короткий контекст текущей партии с FEN
             try:
-                move_no = self.lichess_game.board.fullmove_number
-                last_move = (
-                    self.lichess_game.board.peek().uci()
-                    if self.lichess_game.board.move_stack
-                    else "none"
-                )
+                board = self.lichess_game.board
+                move_no = board.fullmove_number
+                if board.move_stack:
+                    tmp = board.copy()
+                    last_mv = tmp.pop()
+                    last_san = tmp.san(last_mv)
+                else:
+                    last_san = "none"
+                fen = board.fen()
                 ctx = (
-                    f"[Game context: move {move_no}, last move {last_move}. "
+                    f"[Game context: move {move_no}, last move {last_san}, FEN: {fen}. "
+                    f"Use ONLY this position; do NOT invent pieces or squares not in the FEN. "
                     f"Stay in character, never repeat the user's words.]"
                 )
             except Exception:
@@ -403,8 +411,7 @@ class Chatter:
                 return
 
             # анти-эхо без учёта пунктуации
-            clean = lambda s: "".join(c for c in s.lower() if c.isalnum() or c.isspace()).strip()
-            if clean(reply) == clean(chat_message.text):
+            if self._clean_text(reply) == self._clean_text(chat_message.text):
                 return
 
             await self.api.send_chat_message(self.game_info.id_, chat_message.room, reply[:135])
@@ -484,14 +491,15 @@ class Chatter:
             san = event.get("san")
             swing = float(event.get("swing_pawns", 0.0))
             san_part = f" ({san})" if san else ""
+            fen = event.get("fen") or (self.lichess_game.board.fen() if self.lichess_game else "")
 
             system_prompt = (
                 BLUNDER_SYSTEM_PROMPT.format(
-                    kind=kind, move_no=move_no, san_part=san_part, swing=swing
+                    kind=kind, move_no=move_no, san_part=san_part, swing=swing, fen=fen
                 )
                 + f"\nReply language: {self._lang_hint()}."
             )
-            facts = f"Player {kind} at move {move_no}{san_part}, swing {swing:.1f} pawns."
+            facts = f"Player {kind} at move {move_no}{san_part}, swing {swing:.1f} pawns. FEN: {fen}."
             reply = await self.api.query_llm(facts, system_prompt)
             if reply and self._valid_llm_reply(reply):
                 await self.api.send_chat_message(self.game_info.id_, room, reply[:135])
