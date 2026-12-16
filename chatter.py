@@ -18,6 +18,25 @@ from utils import ml_print
 # --- LLM ---
 _llm_last_reply_ts: float = 0.0
 LLM_COOLDOWN_SEC = 15
+_blunder_last_reply_ts: float = 0.0
+BLUNDER_COOLDOWN_SEC = 8
+
+BLUNDER_SYSTEM_PROMPT = (
+    "You are a sarcastic, rude chess coach. The player just made a {kind} on move {move_no}{san_part}. "
+    "Eval swing for the coach: {swing:.1f} pawns. "
+    "Roast the move in ONE short sentence, max 110 chars. "
+    "Reply in the SAME language as the player (English or Russian only; otherwise English). "
+    "SAFETY: if the context mentions politics, violence, extremism, self-harm, sexual or illegal topics, reply exactly BLOCK. "
+    "Never say you are an AI, never offer help, never repeat pre-written clichés."
+)
+
+OPENING_SYSTEM_PROMPT = (
+    "You are a sarcastic, rude chess coach. Roast the chess opening named '{opening}' "
+    "in ONE short sentence, max 110 chars. "
+    "Reply in the SAME language as the player (English or Russian only; otherwise English). "
+    "SAFETY: if anything mentions politics, violence, extremism, self-harm, sexual or illegal topics, reply exactly BLOCK. "
+    "Never say you are an AI, never offer help, never copy pre-written clichés."
+)
 
 LLM_SYSTEM_PROMPT = (
     "SAFETY CHECK FIRST: in ANY language, if the user message mentions politics, violence, "
@@ -397,11 +416,95 @@ class Chatter:
         except Exception as e:
             print(f"LLM task error: {e}")
 
+    @staticmethod
+    def _clean_text(s: str) -> str:
+        return "".join(c for c in s.lower() if c.isalnum() or c.isspace()).strip()
+
+    def _valid_llm_reply(self, reply: str | None) -> bool:
+        if not reply:
+            return False
+        if reply.strip().upper().startswith("BLOCK"):
+            return False
+        if UNSUPPORTED_SCRIPT_RE.search(reply):
+            return False
+        if BLOCKED_RE.search(reply) or BAD_REPLY_RE.search(reply):
+            return False
+        return True
+
+    def _lang_hint(self) -> str:
+        for m in reversed(self.chat_history):
+            if m.get("role") == "user":
+                txt = m.get("content", "")
+                if re.search(r"[А-Яа-яЁё]", txt):
+                    return "Russian"
+                return "English"
+        return "English"
+
     async def comment_on_opening(self, opening_key: str, room: str) -> None:
-        # Просто берем шутку по ключу напрямую
-        roast = OPENING_ROASTS.get(opening_key)
-        if roast:
-            await self.api.send_chat_message(self.game_info.id_, room, f"{roast}")
+        if self.game_info.rated or self.game_info.tournament_id is not None:
+            return
+        asyncio.create_task(self._opening_reply_task(opening_key, room))
+
+    async def _opening_reply_task(self, opening_key: str, room: str) -> None:
+        fallback = OPENING_ROASTS.get(opening_key)
+        try:
+            system_prompt = (
+                OPENING_SYSTEM_PROMPT.format(opening=opening_key)
+                + f"\nReply language: {self._lang_hint()}."
+            )
+            facts = f"Opening: {opening_key}."
+            reply = await self.api.query_llm(facts, system_prompt)
+            if reply and self._valid_llm_reply(reply):
+                await self.api.send_chat_message(self.game_info.id_, room, reply[:135])
+                return
+        except Exception as e:
+            print(f"LLM opening error: {e}")
+        if fallback:
+            await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
+
+    async def comment_on_blunder(self, event: dict, room: str, fallback: str) -> None:
+        if self.game_info.rated or self.game_info.tournament_id is not None:
+            return
+        if room != "player":
+            return
+        asyncio.create_task(self._blunder_reply_task(event or {}, room, fallback))
+
+    async def _blunder_reply_task(self, event: dict, room: str, fallback: str) -> None:
+        global _blunder_last_reply_ts
+        try:
+            now = time.time()
+            if now - _blunder_last_reply_ts < BLUNDER_COOLDOWN_SEC:
+                if fallback:
+                    await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
+                return
+            _blunder_last_reply_ts = now
+
+            kind = event.get("type", "blunder")
+            move_no = event.get("move_no", "?")
+            san = event.get("san")
+            swing = float(event.get("swing_pawns", 0.0))
+            san_part = f" ({san})" if san else ""
+
+            system_prompt = (
+                BLUNDER_SYSTEM_PROMPT.format(
+                    kind=kind, move_no=move_no, san_part=san_part, swing=swing
+                )
+                + f"\nReply language: {self._lang_hint()}."
+            )
+            facts = f"Player {kind} at move {move_no}{san_part}, swing {swing:.1f} pawns."
+            reply = await self.api.query_llm(facts, system_prompt)
+            if reply and self._valid_llm_reply(reply):
+                await self.api.send_chat_message(self.game_info.id_, room, reply[:135])
+                return
+            if fallback:
+                await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
+        except Exception as e:
+            print(f"LLM blunder error: {e}")
+            try:
+                if fallback:
+                    await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
+            except Exception:
+                pass
     
     async def send_game_report(self) -> None:
         # Собираем статистику в одну строчку (лимит Lichess - 140 символов)
