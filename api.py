@@ -52,19 +52,19 @@ class API:
         system_prompt: str,
         history: list[dict[str, str]] | None = None,
         max_tokens: int = 60,
-        timeout_sec: float = 15.0,
+        timeout_sec: float = 12.0,
         max_chars: int = 135,
     ) -> str | None:
         messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         if history:
             messages.extend(history[-6:])
-        messages.append({"role": "user", "content": f"{user_text}\n/no_think"})
+        messages.append({"role": "user", "content": user_text})
 
         try:
             async with self.external_session.post(
                 "http://localhost:11434/v1/chat/completions",
                 json={
-                    "model": "qwen3:4b",
+                    "model": "qwen2.5:3b",
                     "messages": messages,
                     "max_tokens": max_tokens,
                     "temperature": 0.45,
@@ -76,15 +76,6 @@ class API:
                 response.raise_for_status()
                 data = await response.json()
                 content = data["choices"][0]["message"]["content"].strip()
-
-                # страховка, если Qwen3 всё же вставит <think>...</think>
-                if "<think>" in content:
-                    # если тег не закрыт из-за max_tokens — считаем ответ невалидным
-                    if "</think>" in content:
-                        content = content.split("</think>")[-1].strip()
-                    else:
-                        return None
-
                 return content[:max_chars] if content else None
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, IndexError, json.JSONDecodeError) as e:
             print(f"LLM error: {e}")
