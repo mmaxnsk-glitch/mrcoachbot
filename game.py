@@ -130,27 +130,7 @@ class Game:
                     study_name = f"Coach Review: {self.username} vs {opponent_name} ({report_str})"
                     
                     # 🔥 СОЗДАЕМ КРАСИВЫЙ ТЕКСТОВЫЙ ОТЧЕТ
-                    summary_text = (
-                        f"📊 GAME SUMMARY\n"
-                        f"━━━━━━━━━━━━━━━━━━━━\n\n"
-                        f"🏆 Result: {game_result}\n\n"
-                        f"📈 YOUR PERFORMANCE:\n"
-                        f"   💀 Blunders: {lichess_game.blunders}\n"
-                        f"   ⚠️ Mistakes: {lichess_game.mistakes}\n"
-                        f"   🌟 Great Moves: {lichess_game.great_moves}\n"
-                        f"   💡 Hints Used: {lichess_game.hints_used}\n\n"
-                    )
-                    
-                    # Добавляем список зевков, если они были
-                    if lichess_game.blunders > 0:
-                        summary_text += "**Your Blunders:**\n"
-                        for move_num, comment in lichess_game.comments_history.items():
-                            if "Blunder" in comment:
-                                loss_str = comment.split("lost about ")[1].split(" pawns")[0] if "lost about" in comment else "?"
-                                summary_text += f"- Move {(move_num + 1) // 2}: You lost {loss_str} pawns.\n"
-                    
-                    summary_text += "\n*Scroll down to see the full game analysis and solve your blunder puzzles!*"
-
+                    summary_text = await chatter.generate_study_summary(game_result)
                     # 🔥 ПЕРЕДАЕМ 4 АРГУМЕНТА (включая summary_text)
                     study_url = await self.api.create_study(
                         study_name, 
