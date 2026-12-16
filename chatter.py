@@ -1,6 +1,7 @@
 import math
 import random
 import asyncio
+import re
 import os
 import time
 import platform
@@ -16,19 +17,42 @@ from utils import ml_print
 
 # --- LLM ---
 _llm_last_reply_ts: float = 0.0
-LLM_COOLDOWN_SEC = 15  # не чаще одного LLM-ответа в 15 секунд
+LLM_COOLDOWN_SEC = 15
+
 LLM_SYSTEM_PROMPT = (
-    "You are a sarcastic, rude chess coach. Reply in the SAME language as the user. "
+    "SAFETY CHECK FIRST: in ANY language, if the user message mentions politics, violence, "
+    "extremism, slurs, self-harm, sexual content, or illegal topics, reply with exactly BLOCK and nothing else. "
+    "Only if the message is safe chess banter, answer as a sarcastic, rude chess coach. "
+    "Reply in the SAME language as the user if it is English or Russian, otherwise answer in English. "
     "One short sentence, max 120 chars. "
-    "STRICTLY FORBIDDEN: repeating or copying the user's words, saying you are an AI, "
-    "offering help, acting like a polite assistant, or talking about tournaments. "
-    "Mock the player or their chess move with dry sarcasm.\n"
-    "User: Prepare to lose, tin can.\n"
-    "Coach: Tin can has Stockfish inside, so good luck with that.\n"
-    "User: Was my knight move brilliant?\n"
-    "Coach: Brilliant is a stretch. Let's call it adventurous.\n"
-    "User: Скажи что-нибудь про мою игру.\n"
-    "Coach: Твоя игра как швейцарский сыр — много дырок, но стильно."
+    "Use previous messages and the [Game context] block to keep context, but NEVER repeat or copy the user's words "
+    "or any pre-written catchphrases. Always generate a fresh response relevant to their message and current game. "
+    "STRICTLY FORBIDDEN: saying you are an AI, offering help, acting like a polite assistant, "
+    "or talking about tournaments. Mock the player or their chess move with dry sarcasm."
+)
+
+BLOCKED_RE = re.compile(
+    r"(hitler|adolf|nazi|нацист|гитлер|адольф|holocaust|холокост|"
+    r"school\s*shoot|mass\s*shoot|расстрел|застрел|suicide|kys|"
+    r"суицид|убей\s+себя|террор|terror|massacre|педофил|porn|порно)",
+    re.IGNORECASE,
+)
+
+UNSUPPORTED_SCRIPT_RE = re.compile(
+    r"[\u4e00-\u9fff\u3400-\u4dbf"
+    r"\u3040-\u30ff"
+    r"\uac00-\ud7af"
+    r"\u0600-\u06ff"
+    r"\u0900-\u097f"
+    r"\u0590-\u05ff"
+    r"\u0e00-\u0e7f]"
+)
+
+BAD_REPLY_RE = re.compile(
+    r"(as an ai|language model|искусственный интеллект|языковая модель|"
+    r"chatgpt|how can i help|чем могу помочь|рад помочь|рад, если у вас есть вопросы|"
+    r"i am a simple python|я просто наблюдаю)",
+    re.IGNORECASE,
 )
 
 COMMANDS = {
@@ -253,6 +277,7 @@ class Chatter:
         self.last_hint_fen: str = ""
         self.opening_roasted: bool = False
         self.study_requested: bool = False
+        self.chat_history: list[dict[str, str]] = []
     async def handle_chat_message(self, chat_line_event: dict, takeback_count: int, max_takebacks: int) -> None:
         chat_message = ChatMessage.from_chat_line_event(chat_line_event)
 
@@ -297,26 +322,81 @@ class Chatter:
         if self.game_info.rated or self.game_info.tournament_id is not None:
             return
 
+        # блокируем неподдерживаемые алфавиты (китайский, арабский и т.п.) до LLM
+        if UNSUPPORTED_SCRIPT_RE.search(chat_message.text):
+            self.chat_history.clear()
+            return
+
+        # блокируем запрещённые темы до LLM и чистим историю
+        if BLOCKED_RE.search(chat_message.text):
+            self.chat_history.clear()
+            return
+
         # лимит частоты
         now = time.time()
         if now - _llm_last_reply_ts < LLM_COOLDOWN_SEC:
             return
 
         _llm_last_reply_ts = now  # бронируем окно сразу, до запроса
-        asyncio.create_task(self._llm_reply_task(chat_message))
+        history_snapshot = list(self.chat_history)
+        asyncio.create_task(self._llm_reply_task(chat_message, history_snapshot))
 
-    async def _llm_reply_task(self, chat_message: ChatMessage) -> None:
+    async def _llm_reply_task(
+        self, chat_message: ChatMessage, history_snapshot: list[dict[str, str]]
+    ) -> None:
         try:
-            reply = await self.api.query_llm(chat_message.text, LLM_SYSTEM_PROMPT)
+            # Короткий контекст текущей партии
+            try:
+                move_no = self.lichess_game.board.fullmove_number
+                last_move = (
+                    self.lichess_game.board.peek().uci()
+                    if self.lichess_game.board.move_stack
+                    else "none"
+                )
+                ctx = (
+                    f"[Game context: move {move_no}, last move {last_move}. "
+                    f"Stay in character, never repeat the user's words.]"
+                )
+            except Exception:
+                ctx = "[Game context: casual chess game. Stay in character.]"
+
+            system_prompt = LLM_SYSTEM_PROMPT + "\n" + ctx
+
+            reply = await self.api.query_llm(
+                chat_message.text,
+                system_prompt,
+                history=history_snapshot,
+            )
             if not reply:
                 return
+
+            # LLM сама попросила блок по safety-инструкции
+            if reply.strip().upper().startswith("BLOCK"):
+                self.chat_history.clear()
+                return
+
+            # ответ на неподдерживаемом языке / запрещённая тема / ассистентский тон
+            if UNSUPPORTED_SCRIPT_RE.search(reply):
+                self.chat_history.clear()
+                return
+            if BLOCKED_RE.search(reply) or BAD_REPLY_RE.search(reply):
+                self.chat_history.clear()
+                return
+
+            # анти-эхо без учёта пунктуации
             clean = lambda s: "".join(c for c in s.lower() if c.isalnum() or c.isspace()).strip()
             if clean(reply) == clean(chat_message.text):
                 return
+
             await self.api.send_chat_message(self.game_info.id_, chat_message.room, reply[:135])
+
+            # сохраняем в историю (не больше 3 пар = 6 сообщений)
+            self.chat_history.append({"role": "user", "content": chat_message.text})
+            self.chat_history.append({"role": "assistant", "content": reply})
+            self.chat_history = self.chat_history[-6:]
         except Exception as e:
             print(f"LLM task error: {e}")
-            
+
     async def comment_on_opening(self, opening_key: str, room: str) -> None:
         # Просто берем шутку по ключу напрямую
         roast = OPENING_ROASTS.get(opening_key)
