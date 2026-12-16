@@ -72,6 +72,7 @@ class LichessGame:
         self.last_pv: list[chess.Move] = []
         self.skill_level: int | None = None
         self.coach_message: str | None = None
+        self.last_coach_event: dict | None = None
 
         self.blunders = 0
         self.mistakes = 0
@@ -224,7 +225,8 @@ class LichessGame:
 
     async def make_move(self) -> LichessMove:
         # Сбрасываем сообщение тренера в начале каждого хода
-        self.coach_message = None 
+        self.coach_message = None
+        self.last_coach_event = None
         
         # Если уровень 10 или ниже, отключаем книги и базы (чтобы бот не читерил)
         use_books_and_bases = self.skill_level is None or self.skill_level > 10
@@ -254,9 +256,9 @@ class LichessGame:
                 prev_score = self.scores[-1].relative
                 prev_cp = prev_score.score(mate_score=10000) if prev_score else 0
                 new_cp = new_score.score(mate_score=10000) if new_score else 0
-                
-                loss = new_cp - prev_cp 
-                
+
+                loss = new_cp - prev_cp
+
                 if loss >= 300:
                     self.coach_message = f"Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns."
                     self.blunders += 1
@@ -264,18 +266,39 @@ class LichessGame:
                     if temp_board.move_stack:
                         temp_board.pop()
                     self.puzzles_fens.append(temp_board.fen())
-                elif loss >= 150: 
+                    ev_type = "blunder"
+                elif loss >= 150:
                     self.coach_message = f"Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns."
                     self.mistakes += 1
+                    ev_type = "mistake"
                 elif loss <= -300:
                     self.coach_message = f"Move {self.board.fullmove_number}: Brilliant move! You completely turned the tables!"
                     self.brilliant += 1
+                    ev_type = "brilliant"
                 elif loss <= -100:
                     self.coach_message = f"Move {self.board.fullmove_number}: Great move! You improved your position significantly."
                     self.great_moves += 1
-                
+                    ev_type = "great"
+                else:
+                    ev_type = None
+
                 if self.coach_message:
                     self.comments_history[len(self.board.move_stack)] = self.coach_message
+                    last_san = None
+                    if self.board.move_stack:
+                        tmp = self.board.copy()
+                        last_mv = tmp.pop()
+                        try:
+                            last_san = tmp.san(last_mv)
+                        except Exception:
+                            last_san = None
+                    self.last_coach_event = {
+                        "type": ev_type,
+                        "move_no": self.board.fullmove_number,
+                        "san": last_san,
+                        "loss_cp": loss,
+                        "swing_pawns": abs(loss) / 100.0,
+                    }
             self.scores.append(info["score"])
         # -----------------------
         message = f"Engine:  {self._format_move(move):14} {self._format_engine_info(info)}"
