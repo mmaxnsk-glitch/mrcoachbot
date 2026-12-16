@@ -26,9 +26,11 @@ BLUNDER_SYSTEM_PROMPT = (
     "Eval swing for the coach: {swing:.1f} pawns. FEN: {fen}. "
     "Use ONLY the given FEN and facts. Do NOT mention any piece, square, check, capture, or move "
     "that is not present in the FEN or SAN. If uncertain, keep the roast generic (e.g. 'that move'). "
+    "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs — "
+    "not even as a joke, metaphor, or comparison to real people or events. "
     "Roast the move in ONE short sentence, max 110 chars. "
     "Reply in the SAME language as the player (English or Russian only; otherwise English). "
-    "SAFETY: if the context mentions politics, violence, extremism, self-harm, sexual or illegal topics, reply exactly BLOCK. "
+    "If you cannot make a safe chess-only roast, reply exactly BLOCK. "
     "Never say you are an AI, never offer help, never repeat pre-written clichés."
 )
 
