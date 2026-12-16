@@ -183,20 +183,15 @@ class Game:
         
         # --- АВТОМАТИЧЕСКИЙ ТРЕНЕР + БРИТАНСКИЙ ТРОЛЛЬ ---
         if not lichess_game.game_info.rated and lichess_game.game_info.tournament_id is None:
-            message_to_send = ""
-            
-            # 1. Реакция на зевок (Blunder/Mistake)
             if lichess_game.coach_message:
-                message_to_send = lichess_game.coach_message
-                if ("Blunder" in message_to_send or "Mistake" in message_to_send) and random.random() < 0.5:
-                    message_to_send += f" {random.choice(TROLL_MESSAGES)}"
-            
-            # 2. Реакция на шах
+                fallback = lichess_game.coach_message
+                if ("Blunder" in fallback or "Mistake" in fallback) and random.random() < 0.5:
+                    fallback += f" {random.choice(TROLL_MESSAGES)}"
+                await chatter.comment_on_blunder(lichess_game.last_coach_event or {}, "player", fallback)
             elif lichess_game.board.is_check() and random.random() < 0.2:
-                message_to_send = f"Check. {random.choice(TROLL_MESSAGES)}"
-
-            if message_to_send:
-                await self.api.send_chat_message(self.game_id, "player", message_to_send)
+                await self.api.send_chat_message(
+                    self.game_id, "player", f"Check. {random.choice(TROLL_MESSAGES)}"
+                )
         # -------------------------------------------------
         
         if lichess_move.resign:
