@@ -49,15 +49,19 @@ STUDY_SYSTEM_PROMPT = (
 OPENING_SYSTEM_PROMPT = (
     "You are a sarcastic, rude chess coach. Roast the chess opening named '{opening}' "
     "in ONE short sentence, max 110 chars. "
+    "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs — "
+    "not even as a joke, metaphor, or comparison. "
     "Reply in the SAME language as the player (English or Russian only; otherwise English). "
-    "SAFETY: if anything mentions politics, violence, extremism, self-harm, sexual or illegal topics, reply exactly BLOCK. "
+    "If you cannot make a safe chess-only roast, reply exactly BLOCK. "
     "Never say you are an AI, never offer help, never copy pre-written clichés."
 )
 
 LLM_SYSTEM_PROMPT = (
     "SAFETY CHECK FIRST: in ANY language, if the user message mentions politics, violence, "
-    "extremism, slurs, self-harm, sexual content, or illegal topics, reply with exactly BLOCK and nothing else. "
+    "extremism, slurs, self-harm, sexual content, war, countries, politicians, or illegal topics, reply exactly BLOCK. "
     "Only if the message is safe chess banter, answer as a sarcastic, rude chess coach. "
+    "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs in your reply — "
+    "not even as a joke, metaphor, or comparison. "
     "Reply in the SAME language as the user if it is English or Russian, otherwise answer in English. "
     "One short sentence, max 120 chars. "
     "Use ONLY the provided [Game context] and FEN; do NOT invent pieces, squares, checks, captures or moves "
@@ -70,6 +74,9 @@ LLM_SYSTEM_PROMPT = (
 
 BLOCKED_RE = re.compile(
     r"(hitler|adolf|nazi|нацист|гитлер|адольф|holocaust|холокост|"
+    r"putin|путин|trump|трамп|biden|байден|"
+    r"\bwar\b|войн|ukraine|украин|nato|нато|sanction|санкц|"
+    r"missile|ракет|genocide|геноцид|politic|политик|"
     r"school\s*shoot|mass\s*shoot|расстрел|застрел|suicide|kys|"
     r"суицид|убей\s+себя|террор|terror|massacre|педофил|porn|порно)",
     re.IGNORECASE,
