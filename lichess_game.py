@@ -298,6 +298,7 @@ class LichessGame:
                         "san": last_san,
                         "loss_cp": loss,
                         "swing_pawns": abs(loss) / 100.0,
+                        "fen": self.board.fen(),
                     }
             self.scores.append(info["score"])
         # -----------------------
