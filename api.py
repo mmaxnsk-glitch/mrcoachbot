@@ -45,35 +45,47 @@ class API:
         )
         self.external_session = aiohttp.ClientSession(headers={"User-Agent": f"BotLi/{config.version}"})
 
-    async def query_llm(self, user_text: str, system_prompt: str) -> str | None:
+
+    async def query_llm(
+        self,
+        user_text: str,
+        system_prompt: str,
+        history: list[dict[str, str]] | None = None,
+        max_tokens: int = 60,
+        timeout_sec: float = 12.0,
+        max_chars: int = 135,
+    ) -> str | None:
         """
         Запрос к локальному Ollama (OpenAI-совместимый API).
-        Возвращает ответ, обрезанный до 135 символов (Lichess режет >140),
-        либо None при ошибке/таймауте.
+        Поддерживает короткую историю диалога (list of {"role": ..., "content": ...}).
+        Возвращает ответ, обрезанный до max_chars символов, либо None при ошибке/таймауте.
         """
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        if history:
+            messages.extend(history[-6:])
+        messages.append({"role": "user", "content": user_text})
+
         try:
             async with self.external_session.post(
                 "http://localhost:11434/v1/chat/completions",
                 json={
                     "model": "qwen2.5:3b",
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_text},
-                    ],
-                    "max_tokens": 60,
-                    "temperature": 0.4,
-                    "frequency_penalty": 0.8,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": 0.45,
+                    "frequency_penalty": 0.7,
+                    "presence_penalty": 0.3,
                 },
-                timeout=aiohttp.ClientTimeout(total=10.0),
+                timeout=aiohttp.ClientTimeout(total=timeout_sec),
             ) as response:
                 response.raise_for_status()
                 data = await response.json()
                 content = data["choices"][0]["message"]["content"].strip()
-                return content[:135] if content else None
+                return content[:max_chars] if content else None
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, IndexError, json.JSONDecodeError) as e:
             print(f"LLM error: {e}")
             return None
-
+    
     async def __aenter__(self) -> "API":
         return self
 
