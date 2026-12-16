@@ -18,43 +18,6 @@ from utils import ml_print
 # --- LLM ---
 _llm_last_reply_ts: float = 0.0
 LLM_COOLDOWN_SEC = 15
-_blunder_last_reply_ts: float = 0.0
-BLUNDER_COOLDOWN_SEC = 8
-
-BLUNDER_SYSTEM_PROMPT = (
-    "You are a sarcastic, rude chess coach. The player just made a {kind} on move {move_no}{san_part}. "
-    "Eval swing for the coach: {swing:.1f} pawns. FEN: {fen}. "
-    "Use ONLY the given FEN and facts. Do NOT mention any piece, square, check, capture, or move "
-    "that is not present in the FEN or SAN. If uncertain, keep the roast generic (e.g. 'that move'). "
-    "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs — "
-    "not even as a joke, metaphor, or comparison to real people or events. "
-    "Roast the move in ONE short sentence, max 110 chars. "
-    "Reply in the SAME language as the player (English or Russian only; otherwise English). "
-    "If you cannot make a safe chess-only roast, reply exactly BLOCK. "
-    "Never say you are an AI, never offer help, never repeat pre-written clichés."
-)
-
-STUDY_SYSTEM_PROMPT = (
-    "You are a sarcastic, rude chess coach writing a short post-game summary for a Lichess Study. "
-    "Write 2-4 short lines of plain text with 1-3 emojis. "
-    "NO Markdown: no **, no ###, no bullet symbols, no tables. "
-    "Max 380 characters total. Use ONLY the provided stats/blunders; never invent moves. "
-    "Roast blunders/mistakes, praise brilliant/great moves if any, mock hint usage if >0. "
-    "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs. "
-    "Reply in the SAME language as the player (English or Russian only; otherwise English). "
-    "If you cannot write a safe chess-only summary, reply exactly BLOCK. "
-    "Never say you are an AI."
-)
-
-OPENING_SYSTEM_PROMPT = (
-    "You are a sarcastic, rude chess coach. Roast the chess opening named '{opening}' "
-    "in ONE short sentence, max 110 chars. "
-    "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs — "
-    "not even as a joke, metaphor, or comparison. "
-    "Reply in the SAME language as the player (English or Russian only; otherwise English). "
-    "If you cannot make a safe chess-only roast, reply exactly BLOCK. "
-    "Never say you are an AI, never offer help, never copy pre-written clichés."
-)
 
 LLM_SYSTEM_PROMPT = (
     "SAFETY CHECK FIRST: in ANY language, if the user message mentions politics, violence, "
@@ -62,7 +25,7 @@ LLM_SYSTEM_PROMPT = (
     "Only if the message is safe chess banter, answer as a sarcastic, rude chess coach. "
     "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs in your reply — "
     "not even as a joke, metaphor, or comparison. "
-    "Reply in the SAME language as the user if it is English or Russian, otherwise answer in English. "
+    "Reply in the SAME language as the user, whatever the language is — English, Russian, Chinese, Arabic, Spanish, etc. "
     "One short sentence, max 120 chars. "
     "Use ONLY the provided [Game context] and FEN; do NOT invent pieces, squares, checks, captures or moves "
     "that are not present there. If uncertain, keep the reply generic. "
@@ -82,15 +45,6 @@ BLOCKED_RE = re.compile(
     re.IGNORECASE,
 )
 
-UNSUPPORTED_SCRIPT_RE = re.compile(
-    r"[\u4e00-\u9fff\u3400-\u4dbf"
-    r"\u3040-\u30ff"
-    r"\uac00-\ud7af"
-    r"\u0600-\u06ff"
-    r"\u0900-\u097f"
-    r"\u0590-\u05ff"
-    r"\u0e00-\u0e7f]"
-)
 
 BAD_REPLY_RE = re.compile(
     r"(as an ai|language model|искусственный интеллект|языковая модель|"
@@ -322,6 +276,7 @@ class Chatter:
         self.opening_roasted: bool = False
         self.study_requested: bool = False
         self.chat_history: list[dict[str, str]] = []
+        self.game_over: bool = False
     async def handle_chat_message(self, chat_line_event: dict, takeback_count: int, max_takebacks: int) -> None:
         chat_message = ChatMessage.from_chat_line_event(chat_line_event)
 
@@ -366,11 +321,10 @@ class Chatter:
         if self.game_info.rated or self.game_info.tournament_id is not None:
             return
 
-        # блокируем неподдерживаемые алфавиты (китайский, арабский и т.п.) до LLM
-        if UNSUPPORTED_SCRIPT_RE.search(chat_message.text):
-            self.chat_history.clear()
-            return
 
+        if self.game_over:
+            return
+        
         # блокируем запрещённые темы до LLM и чистим историю
         if BLOCKED_RE.search(chat_message.text):
             self.chat_history.clear()
@@ -424,9 +378,6 @@ class Chatter:
                 return
 
             # ответ на неподдерживаемом языке / запрещённая тема / ассистентский тон
-            if UNSUPPORTED_SCRIPT_RE.search(reply):
-                self.chat_history.clear()
-                return
             if BLOCKED_RE.search(reply) or BAD_REPLY_RE.search(reply):
                 self.chat_history.clear()
                 return
@@ -435,6 +386,9 @@ class Chatter:
             if self._clean_text(reply) == self._clean_text(chat_message.text):
                 return
 
+            if self.game_over:
+                return
+            
             await self.api.send_chat_message(self.game_info.id_, chat_message.room, reply[:135])
 
             # сохраняем в историю (не больше 3 пар = 6 сообщений)
@@ -448,137 +402,50 @@ class Chatter:
     def _clean_text(s: str) -> str:
         return "".join(c for c in s.lower() if c.isalnum() or c.isspace()).strip()
 
-    def _valid_llm_reply(self, reply: str | None) -> bool:
-        if not reply:
-            return False
-        if reply.strip().upper().startswith("BLOCK"):
-            return False
-        if UNSUPPORTED_SCRIPT_RE.search(reply):
-            return False
-        if BLOCKED_RE.search(reply) or BAD_REPLY_RE.search(reply):
-            return False
-        return True
-
-    def _lang_hint(self) -> str:
-        for m in reversed(self.chat_history):
-            if m.get("role") == "user":
-                txt = m.get("content", "")
-                if re.search(r"[А-Яа-яЁё]", txt):
-                    return "Russian"
-                return "English"
-        return "English"
-
     async def comment_on_opening(self, opening_key: str, room: str) -> None:
         if self.game_info.rated or self.game_info.tournament_id is not None:
             return
-        asyncio.create_task(self._opening_reply_task(opening_key, room))
+        roast = OPENING_ROASTS.get(opening_key)
+        if roast:
+            await self.api.send_chat_message(self.game_info.id_, room, roast[:135])
 
-    async def _opening_reply_task(self, opening_key: str, room: str) -> None:
-        fallback = OPENING_ROASTS.get(opening_key)
-        try:
-            system_prompt = (
-                OPENING_SYSTEM_PROMPT.format(opening=opening_key)
-                + f"\nReply language: {self._lang_hint()}."
-            )
-            facts = f"Opening: {opening_key}."
-            reply = await self.api.query_llm(facts, system_prompt)
-            if reply and self._valid_llm_reply(reply):
-                await self.api.send_chat_message(self.game_info.id_, room, reply[:135])
-                return
-        except Exception as e:
-            print(f"LLM opening error: {e}")
-        if fallback:
-            await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
-
+    
     async def comment_on_blunder(self, event: dict, room: str, fallback: str) -> None:
+        if self.game_over:
+            return
         if self.game_info.rated or self.game_info.tournament_id is not None:
             return
         if room != "player":
             return
-        asyncio.create_task(self._blunder_reply_task(event or {}, room, fallback))
+        if fallback:
+            await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
 
-    async def _blunder_reply_task(self, event: dict, room: str, fallback: str) -> None:
-        global _blunder_last_reply_ts
-        try:
-            now = time.time()
-            if now - _blunder_last_reply_ts < BLUNDER_COOLDOWN_SEC:
-                if fallback:
-                    await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
-                return
-            _blunder_last_reply_ts = now
-
-            kind = event.get("type", "blunder")
-            move_no = event.get("move_no", "?")
-            san = event.get("san")
-            swing = float(event.get("swing_pawns", 0.0))
-            san_part = f" ({san})" if san else ""
-            fen = event.get("fen") or (self.lichess_game.board.fen() if self.lichess_game else "")
-
-            system_prompt = (
-                BLUNDER_SYSTEM_PROMPT.format(
-                    kind=kind, move_no=move_no, san_part=san_part, swing=swing, fen=fen
-                )
-                + f"\nReply language: {self._lang_hint()}."
-            )
-            facts = f"Player {kind} at move {move_no}{san_part}, swing {swing:.1f} pawns. FEN: {fen}."
-            reply = await self.api.query_llm(facts, system_prompt)
-            if reply and self._valid_llm_reply(reply):
-                await self.api.send_chat_message(self.game_info.id_, room, reply[:135])
-                return
-            if fallback:
-                await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
-        except Exception as e:
-            print(f"LLM blunder error: {e}")
-            try:
-                if fallback:
-                    await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
-            except Exception:
-                pass
+    
 
     async def generate_study_summary(self, game_result: str) -> str:
-        stats = (
-            f"Result: {game_result}. "
-            f"Blunders: {self.lichess_game.blunders}, "
-            f"Mistakes: {self.lichess_game.mistakes}, "
-            f"Brilliant: {self.lichess_game.brilliant}, "
-            f"Great: {self.lichess_game.great_moves}, "
-            f"Hints used: {self.lichess_game.hints_used}."
-        )
-
-        blunder_lines = []
-        for move_num, comment in self.lichess_game.comments_history.items():
-            if "Blunder" in comment:
-                loss_str = comment.split("lost about ")[1].split(" pawns")[0] if "lost about" in comment else "?"
-                blunder_lines.append(f"move {(move_num + 1) // 2}, lost ~{loss_str} pawns")
-        blunders_text = "; ".join(blunder_lines[:5]) if blunder_lines else "none"
-
-        facts = f"{stats} Blunders detail: {blunders_text}."
-
-        fallback = (
+        summary = (
             f"📊 Game summary ({game_result})\n"
             f"💀 Blunders: {self.lichess_game.blunders} | ⚠️ Mistakes: {self.lichess_game.mistakes} | "
             f"🌟 Great: {self.lichess_game.great_moves} | 💡 Hints: {self.lichess_game.hints_used}\n"
-            f"Scroll down for the full game review and blunder puzzles."
         )
 
-        try:
-            system_prompt = STUDY_SYSTEM_PROMPT + f"\nReply language: {self._lang_hint()}."
-            reply = await self.api.query_llm(
-                facts,
-                system_prompt,
-                max_tokens=180,
-                timeout_sec=25.0,
-                max_chars=380,
-            )
-            if reply and self._valid_llm_reply(reply):
-                reply = reply.replace("{", "(").replace("}", ")").strip()
-                return f"{reply}\n\n{fallback}"
-        except Exception as e:
-            print(f"LLM study summary error: {e}")
+        if self.lichess_game.blunders > 0:
+            summary += "\nYour blunders:\n"
+            for move_num, comment in self.lichess_game.comments_history.items():
+                if "Blunder" in comment:
+                    if "forced mate" in comment:
+                        loss_str = "forced mate"
+                    elif "lost about " in comment:
+                        loss_str = comment.split("lost about ")[1].split(" pawns")[0]
+                    else:
+                        loss_str = "?"
+                    summary += f"- Move {(move_num + 1) // 2}: {loss_str}.\n"
 
-        return fallback
+        summary += "\nScroll down for the full game review and blunder puzzles."
+        return summary
     
     async def send_game_report(self) -> None:
+        self.game_over = True
         # Собираем статистику в одну строчку (лимит Lichess - 140 символов)
         report = f"Game Report: Blunders: {self.lichess_game.blunders}, Mistakes: {self.lichess_game.mistakes}, Brilliant: {self.lichess_game.brilliant}, Great: {self.lichess_game.great_moves}. Hints used: {self.lichess_game.hints_used}."
         # Отправляем и игроку, и зрителям
@@ -593,6 +460,7 @@ class Chatter:
             await self.api.send_chat_message(self.game_info.id_, "spectator", self.spectator_greeting)
 
     async def send_goodbyes(self) -> None:
+        self.game_over = True
         if self.lichess_game.is_abortable:
             return
 
