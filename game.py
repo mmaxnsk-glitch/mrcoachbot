@@ -112,6 +112,7 @@ class Game:
 
                 self._print_result_message(event, lichess_game, info)
                 await chatter.send_game_report()
+                await chatter.send_goodbyes()
                 
                 # --- СОЗДАНИЕ STUDY ---
                 if chatter.study_requested:
@@ -148,7 +149,6 @@ class Game:
                     else:
                         print("❌ Не удалось создать студию для игрока.")
                 # ----------------------
-                await chatter.send_goodbyes()
                 break
 
             if has_updated:
