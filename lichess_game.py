@@ -260,7 +260,14 @@ class LichessGame:
                 loss = new_cp - prev_cp
 
                 if loss >= 300:
-                    self.coach_message = f"Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns."
+                    if loss >= 2000:
+                        self.coach_message = (
+                            f"Move {self.board.fullmove_number}: Blunder! That's practically a forced mate — you're completely lost."
+                        )
+                    else:
+                        self.coach_message = (
+                            f"Move {self.board.fullmove_number}: Blunder! You lost about {loss/100:.1f} pawns."
+                        )
                     self.blunders += 1
                     temp_board = self.board.copy()
                     if temp_board.move_stack:
@@ -297,7 +304,7 @@ class LichessGame:
                         "move_no": self.board.fullmove_number,
                         "san": last_san,
                         "loss_cp": loss,
-                        "swing_pawns": abs(loss) / 100.0,
+                        "swing_pawns": min(abs(loss) / 100.0, 20.0),
                         "fen": self.board.fen(),
                     }
             self.scores.append(info["score"])
