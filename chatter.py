@@ -34,6 +34,18 @@ BLUNDER_SYSTEM_PROMPT = (
     "Never say you are an AI, never offer help, never repeat pre-written clichés."
 )
 
+STUDY_SYSTEM_PROMPT = (
+    "You are a sarcastic, rude chess coach writing a short post-game summary for a Lichess Study. "
+    "Write 2-4 short lines of plain text with 1-3 emojis. "
+    "NO Markdown: no **, no ###, no bullet symbols, no tables. "
+    "Max 380 characters total. Use ONLY the provided stats/blunders; never invent moves. "
+    "Roast blunders/mistakes, praise brilliant/great moves if any, mock hint usage if >0. "
+    "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs. "
+    "Reply in the SAME language as the player (English or Russian only; otherwise English). "
+    "If you cannot write a safe chess-only summary, reply exactly BLOCK. "
+    "Never say you are an AI."
+)
+
 OPENING_SYSTEM_PROMPT = (
     "You are a sarcastic, rude chess coach. Roast the chess opening named '{opening}' "
     "in ONE short sentence, max 110 chars. "
@@ -515,6 +527,49 @@ class Chatter:
                     await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
             except Exception:
                 pass
+
+    async def generate_study_summary(self, game_result: str) -> str:
+        stats = (
+            f"Result: {game_result}. "
+            f"Blunders: {self.lichess_game.blunders}, "
+            f"Mistakes: {self.lichess_game.mistakes}, "
+            f"Brilliant: {self.lichess_game.brilliant}, "
+            f"Great: {self.lichess_game.great_moves}, "
+            f"Hints used: {self.lichess_game.hints_used}."
+        )
+
+        blunder_lines = []
+        for move_num, comment in self.lichess_game.comments_history.items():
+            if "Blunder" in comment:
+                loss_str = comment.split("lost about ")[1].split(" pawns")[0] if "lost about" in comment else "?"
+                blunder_lines.append(f"move {(move_num + 1) // 2}, lost ~{loss_str} pawns")
+        blunders_text = "; ".join(blunder_lines[:5]) if blunder_lines else "none"
+
+        facts = f"{stats} Blunders detail: {blunders_text}."
+
+        fallback = (
+            f"📊 Game summary ({game_result})\n"
+            f"💀 Blunders: {self.lichess_game.blunders} | ⚠️ Mistakes: {self.lichess_game.mistakes} | "
+            f"🌟 Great: {self.lichess_game.great_moves} | 💡 Hints: {self.lichess_game.hints_used}\n"
+            f"Scroll down for the full game review and blunder puzzles."
+        )
+
+        try:
+            system_prompt = STUDY_SYSTEM_PROMPT + f"\nReply language: {self._lang_hint()}."
+            reply = await self.api.query_llm(
+                facts,
+                system_prompt,
+                max_tokens=180,
+                timeout_sec=25.0,
+                max_chars=380,
+            )
+            if reply and self._valid_llm_reply(reply):
+                reply = reply.replace("{", "(").replace("}", ")").strip()
+                return f"{reply}\n\n{fallback}"
+        except Exception as e:
+            print(f"LLM study summary error: {e}")
+
+        return fallback
     
     async def send_game_report(self) -> None:
         # Собираем статистику в одну строчку (лимит Lichess - 140 символов)
