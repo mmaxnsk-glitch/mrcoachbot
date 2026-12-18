@@ -117,6 +117,14 @@ jobs:
           ollama pull qwen2.5:3b
           echo "✅ Model ready:"
           ollama list
+
+      - name: Cache player stats
+        uses: actions/cache@v4
+        with:
+          path: player_stats.json
+          key: player-stats-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            player-stats-
       
       - name: Inject Lichess Bot Token
         env:
@@ -177,6 +185,7 @@ jobs:
               echo "🤖 Running normal mode..."
               timeout 345m python3 -u user_interface.py
           fi
+      
 
       # 🔥 АВТО-ПЕРЕЗАПУСК
       - name: Trigger Next Run
