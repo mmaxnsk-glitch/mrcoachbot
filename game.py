@@ -37,8 +37,12 @@ class Game:
         game_stream_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self._task = asyncio.create_task(self.api.get_game_stream(self.game_id, game_stream_queue))
         info = GameInformation.from_game_full_event(await game_stream_queue.get())
+        opponent_name = info.black_name if info.white_name == self.username else info.white_name
+        streak_adjust = self.game_manager.get_streak_adjust(opponent_name)
         lichess_game = await LichessGame.acreate(
-            self.api, self.config, self.username, info, skill_level=self.skill_level
+            self.api, self.config, self.username, info,
+            skill_level=self.skill_level,
+            streak_adjust=streak_adjust,
         )
         chatter = Chatter(
             self.api, self.config, self.username, info, lichess_game, self.game_manager
@@ -112,6 +116,19 @@ class Game:
 
                 self._print_result_message(event, lichess_game, info)
                 await chatter.send_game_report()
+                # --- PLAYER STATS / STREAK ---
+                if not info.rated and info.tournament_id is None and not info.opponent_is_bot:
+                    opponent_name = info.black_name if lichess_game.is_white else info.white_name
+                    winner = event.get("winner")
+                    bot_color = "white" if lichess_game.is_white else "black"
+                    if winner is None:
+                        player_result = "draw"
+                    elif winner == bot_color:
+                        player_result = "loss"
+                    else:
+                        player_result = "win"
+                    self.game_manager.update_player_stats(opponent_name, player_result)
+                # -----------------------------
                 await chatter.send_goodbyes()
                 
                 # --- СОЗДАНИЕ STUDY ---
