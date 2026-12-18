@@ -81,7 +81,7 @@ jobs:
 
       
       - name: Cache Ollama models
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.ollama
           key: ollama-qwen2.5-3b-v1
@@ -119,7 +119,7 @@ jobs:
           ollama list
 
       - name: Cache player stats
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: player_stats.json
           key: player-stats-${{ github.run_id }}-${{ github.run_attempt }}
