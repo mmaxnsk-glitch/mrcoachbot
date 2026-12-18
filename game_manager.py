@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import time
 from asyncio import Event, Task
 from collections import deque
 from typing import Any
@@ -41,10 +42,65 @@ class GameManager:
         self.tournaments: dict[str, Tournament] = {}
         self.skill_levels_file = "game_skill_levels.json"
         self.skill_levels: dict[str, int] = self._load_skill_levels()
+        self.player_stats_file = "player_stats.json"
+        self.player_stats: dict[str, dict] = self._load_player_stats()
 
     def stop(self):
         self.is_running = False
         self.changed_event.set()
+
+    def _load_player_stats(self) -> dict[str, dict]:
+        if not os.path.exists(self.player_stats_file):
+            return {}
+        try:
+            with open(self.player_stats_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except (json.JSONDecodeError, OSError, ValueError):
+            pass
+        return {}
+
+    def _save_player_stats(self) -> None:
+        try:
+            with open(self.player_stats_file, "w", encoding="utf-8") as f:
+                json.dump(self.player_stats, f, ensure_ascii=False, indent=2)
+        except OSError as e:
+            print(f"Could not save player stats: {e}")
+
+    def get_streak_adjust(self, username: str) -> int:
+        entry = self.player_stats.get(username.lower()) or {}
+        return int(entry.get("skill_offset", 0))
+
+    def update_player_stats(self, username: str, result: str) -> None:
+        """result: 'win' | 'loss' | 'draw' (с точки зрения игрока)."""
+        key = username.lower()
+        entry = self.player_stats.get(key) or {
+            "wins": 0, "losses": 0, "draws": 0,
+            "streak": 0, "skill_offset": 0,
+        }
+        milestones = (3, 6, 9, 12)
+        cap = 5
+
+        if result == "win":
+            entry["wins"] = int(entry.get("wins", 0)) + 1
+            entry["streak"] = max(int(entry.get("streak", 0)), 0) + 1
+            if entry["streak"] in milestones:
+                entry["skill_offset"] = min(cap, int(entry.get("skill_offset", 0)) + 1)
+        elif result == "loss":
+            entry["losses"] = int(entry.get("losses", 0)) + 1
+            entry["streak"] = min(int(entry.get("streak", 0)), 0) - 1
+            if -entry["streak"] in milestones:
+                entry["skill_offset"] = max(-cap, int(entry.get("skill_offset", 0)) - 1)
+        else:
+            entry["draws"] = int(entry.get("draws", 0)) + 1
+            entry["streak"] = 0
+
+        entry["last_result"] = result
+        entry["last_seen"] = time.strftime("%Y-%m-%d")
+        self.player_stats[key] = entry
+        self._save_player_stats()
+        print(f"Player stats: {key} -> {result}, streak={entry['streak']}, offset={entry['skill_offset']}")
 
     def _load_skill_levels(self) -> dict[str, int]:
         if not os.path.exists(self.skill_levels_file):
