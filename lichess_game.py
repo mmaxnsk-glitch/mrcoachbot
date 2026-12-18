@@ -84,7 +84,8 @@ class LichessGame:
 
     @classmethod
     async def acreate(
-        cls, api: API, config: Config, username: str, game_info: GameInformation, skill_level: int | None = None,
+        cls, api: API, config: Config, username: str, game_info: GameInformation,
+        skill_level: int | None = None, streak_adjust: int = 0,
     ) -> "LichessGame":
         board = cls._get_board(game_info)
         is_white = game_info.white_name == username
@@ -127,10 +128,13 @@ class LichessGame:
                 elif effective_rating < 2400: skill_level = 16
                 elif effective_rating < 2600: skill_level = 18
                 else: skill_level = 19
-                
+
+                if streak_adjust:
+                    skill_level = max(0, min(20, skill_level + streak_adjust))
+                    print(f"Streak adjust: {streak_adjust:+d} -> final skill {skill_level}")
+
                 prov_str = " (Prov)" if is_provisional else ""
                 print(f"Auto-skill: {speed.capitalize()} game. Lichess {opp_rating}{prov_str} -> Effective Elo: {effective_rating} -> Skill Level {skill_level}")
-        # -----------------------------------------------------
 
         instance = cls(api, config, username, game_info, board, syzygy_config, engine_key, engine)
         if skill_level is not None:
