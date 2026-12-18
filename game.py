@@ -117,7 +117,13 @@ class Game:
                 self._print_result_message(event, lichess_game, info)
                 await chatter.send_game_report()
                 # --- PLAYER STATS / STREAK ---
-                if not info.rated and info.tournament_id is None and not info.opponent_is_bot:
+                if (
+                    not self.was_aborted
+                    and not info.rated
+                    and info.tournament_id is None
+                    and not info.opponent_is_bot
+                    and len(lichess_game.board.move_stack) >= 2
+                ):
                     opponent_name = info.black_name if lichess_game.is_white else info.white_name
                     winner = event.get("winner")
                     bot_color = "white" if lichess_game.is_white else "black"
