@@ -125,7 +125,8 @@ jobs:
           key: player-stats-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             player-stats-
-      
+          save-always: true
+          
       - name: Inject Lichess Bot Token
         env:
           LICHESS_TOKEN: ${{ secrets.LICHESS_TOKEN }}
@@ -151,6 +152,7 @@ jobs:
         run: python3 auto_joiner.py
 
       - name: Launch Bot
+        continue-on-error: true
         env:
           PM_TWINK_TOKEN: ${{ secrets.TWINK_TOKEN }}
         run: |
@@ -188,7 +190,7 @@ jobs:
 
 
       - name: Keep workflow alive
-        if: github.event_name != 'push'
+        if: always() && github.event_name != 'push'
         uses: liskin/gh-workflow-keepalive@v1
         with:
           days: 40
