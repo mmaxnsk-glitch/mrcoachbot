@@ -80,14 +80,13 @@ jobs:
           echo "✅ NNUE files downloaded successfully!"
 
       
-      - name: Cache Ollama models
-        uses: actions/cache@v4
+      - name: Restore Ollama models
+        uses: actions/cache/restore@v4
         with:
           path: ~/.ollama
           key: ollama-qwen2.5-3b-v1
           restore-keys: |
             ollama-qwen2.5-3b-
-          save-always: true
 
       - name: Install Ollama
         run: |
@@ -119,14 +118,15 @@ jobs:
           echo "✅ Model ready:"
           ollama list
 
-      - name: Cache player stats
-        uses: actions/cache@v4
+      - name: Restore player stats
+        uses: actions/cache/restore@v4
         with:
           path: player_stats.json
           key: player-stats-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             player-stats-
-          save-always: true
+
+      
           
       - name: Inject Lichess Bot Token
         env:
@@ -190,11 +190,23 @@ jobs:
           fi
 
 
+      - name: Save Ollama models
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ollama
+          key: ollama-qwen2.5-3b-v1
+      
+      - name: Save player stats
+        if: always() && hashFiles('player_stats.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: player_stats.json
+          key: player-stats-${{ github.run_id }}-${{ github.run_attempt }}
+      
       - name: Keep workflow alive
         if: always() && github.event_name != 'push'
         uses: liskin/gh-workflow-keepalive@v1
-        with:
-          days: 40
 
       # 🔥 АВТО-ПЕРЕЗАПУСК
       - name: Trigger Next Run
