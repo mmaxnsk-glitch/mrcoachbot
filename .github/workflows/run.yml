@@ -87,6 +87,7 @@ jobs:
           key: ollama-qwen2.5-3b-v1
           restore-keys: |
             ollama-qwen2.5-3b-
+          save-always: true
 
       - name: Install Ollama
         run: |
