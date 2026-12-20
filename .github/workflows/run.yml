@@ -37,7 +37,7 @@ on:
 
 permissions:
   actions: write
-  contents: read # <--- read, так как мы убрали автоматические коммиты
+  contents: write
 
 jobs:
   bot-runner:
@@ -185,7 +185,13 @@ jobs:
               echo "🤖 Running normal mode..."
               timeout 345m python3 -u user_interface.py
           fi
-      
+
+
+      - name: Keep workflow alive
+        if: github.event_name != 'push'
+        uses: liskin/gh-workflow-keepalive@v1
+        with:
+          days: 40
 
       # 🔥 АВТО-ПЕРЕЗАПУСК
       - name: Trigger Next Run
