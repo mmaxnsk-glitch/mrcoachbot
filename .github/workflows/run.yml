@@ -83,11 +83,10 @@ jobs:
       - name: Restore Ollama models
         uses: actions/cache/restore@v4
         with:
-          path: ~/.ollama
-          key: ollama-qwen2.5-3b-v1
+          path: /usr/share/ollama/.ollama
+          key: ollama-qwen2.5-3b-v2
           restore-keys: |
-            ollama-qwen2.5-3b-
-
+            ollama-qwen2.5-3b-v2-
       - name: Install Ollama
         run: |
           echo "Installing Ollama via install.sh..."
@@ -208,8 +207,8 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: ~/.ollama
-          key: ollama-qwen2.5-3b-v1
+          path: /usr/share/ollama/.ollama
+          key: ollama-qwen2.5-3b-v2
       
       - name: Save player stats
         if: always() && hashFiles('player_stats.json') != ''
