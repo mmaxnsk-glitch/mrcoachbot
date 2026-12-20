@@ -118,6 +118,20 @@ jobs:
           echo "✅ Model ready:"
           ollama list
 
+      - name: Debug ollama storage
+        if: always()
+        run: |
+          echo "=== runner home ==="
+          du -sh /home/runner/.ollama 2>/dev/null || echo "нет"
+          echo "=== ollama user home ==="
+          du -sh /usr/share/ollama/.ollama 2>/dev/null || echo "нет"
+          echo "=== env ==="
+          env | grep -i ollama || true
+          echo "=== ollama list ==="
+          ollama list || true
+          echo "=== models dir contents ==="
+          find /home/runner/.ollama /usr/share/ollama/.ollama -maxdepth 4 -type f 2>/dev/null | head -20
+
       - name: Restore player stats
         uses: actions/cache/restore@v4
         with:
