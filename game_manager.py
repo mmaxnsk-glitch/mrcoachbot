@@ -68,17 +68,30 @@ class GameManager:
         except OSError as e:
             print(f"Could not save player stats: {e}")
 
-    def get_streak_adjust(self, username: str) -> int:
-        entry = self.player_stats.get(username.lower()) or {}
-        return int(entry.get("skill_offset", 0))
 
-    def update_player_stats(self, username: str, result: str) -> None:
+    def get_streak_adjust(self, username: str, mode_key: str) -> int:
+        user = self.player_stats.get(username.lower()) or {}
+        entry = user.get(mode_key) if isinstance(user, dict) else None
+        if not isinstance(entry, dict):
+            return 0
+        try:
+            return int(entry.get("skill_offset", 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def update_player_stats(self, username: str, mode_key: str, result: str) -> None:
         """result: 'win' | 'loss' | 'draw' (с точки зрения игрока)."""
         key = username.lower()
-        entry = self.player_stats.get(key) or {
-            "wins": 0, "losses": 0, "draws": 0,
-            "streak": 0, "skill_offset": 0,
-        }
+        user = self.player_stats.get(key)
+        if not isinstance(user, dict):
+            user = {}
+        entry = user.get(mode_key)
+        if not isinstance(entry, dict):
+            entry = {
+                "wins": 0, "losses": 0, "draws": 0,
+                "streak": 0, "skill_offset": 0,
+            }
+
         milestones = (3, 6, 9, 12)
         cap = 5
 
@@ -98,10 +111,14 @@ class GameManager:
 
         entry["last_result"] = result
         entry["last_seen"] = time.strftime("%Y-%m-%d")
-        self.player_stats[key] = entry
+        user[mode_key] = entry
+        self.player_stats[key] = user
         self._save_player_stats()
-        print(f"Player stats: {key} -> {result}, streak={entry['streak']}, offset={entry['skill_offset']}")
-
+        print(
+            f"Player stats [{mode_key}]: {key} -> {result}, "
+            f"streak={entry['streak']}, offset={entry['skill_offset']}"
+        )
+    
     def _load_skill_levels(self) -> dict[str, int]:
         if not os.path.exists(self.skill_levels_file):
             return {}
