@@ -83,10 +83,10 @@ jobs:
       - name: Restore Ollama models
         uses: actions/cache/restore@v4
         with:
-          path: /usr/share/ollama/.ollama
-          key: ollama-qwen2.5-3b-v2
+          path: ~/.ollama
+          key: ollama-qwen2.5-3b-v3
           restore-keys: |
-            ollama-qwen2.5-3b-v2-
+            ollama-qwen2.5-3b-v3
       - name: Install Ollama
         run: |
           echo "Installing Ollama via install.sh..."
@@ -94,7 +94,11 @@ jobs:
           ollama --version
 
       - name: Start Ollama server
+        env:
+          OLLAMA_MODELS: /home/runner/.ollama/models
         run: |
+          sudo systemctl stop ollama 2>/dev/null || true
+          sudo systemctl disable ollama 2>/dev/null || true
           echo "Starting Ollama server..."
           nohup ollama serve > /tmp/ollama.log 2>&1 &
           echo "Waiting for Ollama to be ready..."
@@ -111,6 +115,8 @@ jobs:
           exit 1
 
       - name: Pull LLM model
+        env:
+          OLLAMA_MODELS: /home/runner/.ollama/models
         run: |
           echo "Pulling qwen2.5:3b..."
           ollama pull qwen2.5:3b
@@ -207,8 +213,8 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: /usr/share/ollama/.ollama
-          key: ollama-qwen2.5-3b-v2
+          path: ~/.ollama
+          key: ollama-qwen2.5-3b-v3
       
       - name: Save player stats
         if: always() && hashFiles('player_stats.json') != ''
