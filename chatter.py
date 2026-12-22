@@ -354,8 +354,17 @@ class Chatter:
                 else:
                     last_san = "none"
                 fen = board.fen()
+
+                eval_str = "unknown"
+                if self.lichess_game.scores:
+                    sc = self.lichess_game.scores[-1].relative
+                    if sc.is_mate():
+                        eval_str = f"mate in {sc.mate()}"
+                    elif (cp := sc.score()) is not None:
+                        eval_str = f"{cp/100:+.2f}"
+
                 ctx = (
-                    f"[Game context: move {move_no}, last move {last_san}, FEN: {fen}. "
+                    f"[Game context: move {move_no}, last move {last_san}, eval {eval_str}, FEN: {fen}. "
                     f"Use ONLY this position; do NOT invent pieces or squares not in the FEN. "
                     f"Stay in character, never repeat the user's words.]"
                 )
