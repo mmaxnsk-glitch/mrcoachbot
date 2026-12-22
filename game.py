@@ -33,12 +33,19 @@ class Game:
         self.move_task: asyncio.Task[None] | None = None
         self.abortion_task: asyncio.Task[None] | None = None
 
+    @staticmethod
+    def _mode_key(info: GameInformation) -> str:
+        variant = (getattr(info, "variant_name", None) or "standard").lower().replace(" ", "_")
+        speed = (getattr(info, "speed", None) or "unknown").lower()
+        return f"{variant}_{speed}"
+
     async def run(self) -> None:
         game_stream_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self._task = asyncio.create_task(self.api.get_game_stream(self.game_id, game_stream_queue))
         info = GameInformation.from_game_full_event(await game_stream_queue.get())
         opponent_name = info.black_name if info.white_name == self.username else info.white_name
-        streak_adjust = self.game_manager.get_streak_adjust(opponent_name)
+        mode_key = self._mode_key(info)
+        streak_adjust = self.game_manager.get_streak_adjust(opponent_name, mode_key)
         lichess_game = await LichessGame.acreate(
             self.api, self.config, self.username, info,
             skill_level=self.skill_level,
@@ -133,7 +140,7 @@ class Game:
                         player_result = "loss"
                     else:
                         player_result = "win"
-                    self.game_manager.update_player_stats(opponent_name, player_result)
+                    self.game_manager.update_player_stats(opponent_name, mode_key, player_result)
                 # -----------------------------
                 await chatter.send_goodbyes()
                 
