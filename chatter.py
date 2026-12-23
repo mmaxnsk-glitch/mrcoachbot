@@ -432,8 +432,11 @@ class Chatter:
     
 
     async def generate_study_summary(self, game_result: str) -> str:
+        acc = self.lichess_game.player_accuracy
+        acc_line = f"🎯 Accuracy: {acc}%\n" if acc is not None else ""
         summary = (
             f"📊 Game summary ({game_result})\n"
+            f"{acc_line}"
             f"💀 Blunders: {self.lichess_game.blunders} | ⚠️ Mistakes: {self.lichess_game.mistakes} | "
             f"🌟 Great: {self.lichess_game.great_moves} | 💡 Hints: {self.lichess_game.hints_used}\n"
         )
@@ -455,11 +458,17 @@ class Chatter:
     
     async def send_game_report(self) -> None:
         self.game_over = True
-        # Собираем статистику в одну строчку (лимит Lichess - 140 символов)
-        report = f"Game Report: Blunders: {self.lichess_game.blunders}, Mistakes: {self.lichess_game.mistakes}, Brilliant: {self.lichess_game.brilliant}, Great: {self.lichess_game.great_moves}. Hints used: {self.lichess_game.hints_used}."
-        # Отправляем и игроку, и зрителям
-        await self.api.send_chat_message(self.game_info.id_, "player", report)
-        await self.api.send_chat_message(self.game_info.id_, "spectator", report)
+        acc = self.lichess_game.player_accuracy
+        acc_str = f" | Accuracy: {acc}%" if acc is not None else ""
+        report = (
+            f"Game Report: Blunders: {self.lichess_game.blunders}, "
+            f"Mistakes: {self.lichess_game.mistakes}, "
+            f"Brilliant: {self.lichess_game.brilliant}, "
+            f"Great: {self.lichess_game.great_moves}{acc_str}. "
+            f"Hints used: {self.lichess_game.hints_used}."
+        )
+        await self.api.send_chat_message(self.game_info.id_, "player", report[:140])
+        await self.api.send_chat_message(self.game_info.id_, "spectator", report[:140])
 
     async def send_greetings(self) -> None:
         if self.player_greeting:
