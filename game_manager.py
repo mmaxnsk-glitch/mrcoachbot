@@ -79,6 +79,13 @@ class GameManager:
         except (TypeError, ValueError):
             return 0
 
+    def get_player_history(self, username: str, mode_key: str) -> dict | None:
+        user = self.player_stats.get(username.lower()) or {}
+        entry = user.get(mode_key) if isinstance(user, dict) else None
+        if not isinstance(entry, dict):
+            return None
+        return entry
+    
     def update_player_stats(self, username: str, mode_key: str, result: str) -> None:
         """result: 'win' | 'loss' | 'draw' (с точки зрения игрока)."""
         key = username.lower()
