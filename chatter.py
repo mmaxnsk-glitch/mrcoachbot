@@ -68,6 +68,7 @@ COMMANDS = {
     "hint": "Get a hint for your next move (casual only).",
     "addtime": "Add time to your clock (max 3 min, but asking for >60 gives 75).",
     "study": "Request a Lichess Study for this game.",
+    "stats": "Your win/loss streak in this mode.",
 }
 SPECTATOR_COMMANDS = {"pv": "Shows the principal variation (best line of play) from the latest position."}
 
@@ -277,6 +278,7 @@ class Chatter:
         self.study_requested: bool = False
         self.chat_history: list[dict[str, str]] = []
         self.game_over: bool = False
+        self.mode_key = self._mode_key(game_information)
     async def handle_chat_message(self, chat_line_event: dict, takeback_count: int, max_takebacks: int) -> None:
         chat_message = ChatMessage.from_chat_line_event(chat_line_event)
 
@@ -368,6 +370,14 @@ class Chatter:
                     f"Use ONLY this position; do NOT invent pieces or squares not in the FEN. "
                     f"Stay in character, never repeat the user's words.]"
                 )
+                history = self.game_manager.get_player_history(self.opponent_username, self.mode_key)
+                if history:
+                    streak = int(history.get("streak", 0))
+                    offset = int(history.get("skill_offset", 0))
+                    ctx += (
+                        f" [Player history: streak {streak}, skill offset {offset:+d} "
+                        f"in {self.mode_key}. Use it to tease the player, but don't quote numbers.]"
+                    )
             except Exception:
                 ctx = "[Game context: casual chess game. Stay in character.]"
 
@@ -418,6 +428,25 @@ class Chatter:
         if roast:
             await self.api.send_chat_message(self.game_info.id_, room, roast[:135])
 
+    
+    @staticmethod
+    def _mode_key(info: GameInformation) -> str:
+        variant = (getattr(info, "variant_name", None) or "standard").lower().replace(" ", "_")
+        speed = (getattr(info, "speed", None) or "unknown").lower()
+        return f"{variant}_{speed}"
+
+    def _format_history_line(self, history: dict) -> str:
+        streak = int(history.get("streak", 0))
+        offset = int(history.get("skill_offset", 0))
+        if streak >= 3:
+            return f"We meet again. {streak} wins in a row here — let's see if you can keep it up."
+        if streak <= -3:
+            return f"Back for more? {abs(streak)} losses in a row. Brave."
+        if offset >= 1:
+            return "Familiar face. I'm playing a bit stronger today — you earned it."
+        if offset <= -1:
+            return "Familiar face. I'll go easy on you today."
+        return ""
     
     async def comment_on_blunder(self, event: dict, room: str, fallback: str) -> None:
         if self.game_over:
@@ -476,6 +505,13 @@ class Chatter:
 
         if self.spectator_greeting:
             await self.api.send_chat_message(self.game_info.id_, "spectator", self.spectator_greeting)
+
+        if not self.game_info.rated and self.game_info.tournament_id is None:
+            history = self.game_manager.get_player_history(self.opponent_username, self.mode_key)
+            if history:
+                line = self._format_history_line(history)
+                if line:
+                    await self.api.send_chat_message(self.game_info.id_, "player", line[:135])
 
     async def send_goodbyes(self) -> None:
         self.game_over = True
@@ -593,6 +629,24 @@ class Chatter:
                     message = f'Unknown command: "!{command}". Type !help for a list of available commands.'
 
                 await self.api.send_chat_message(self.game_info.id_, chat_message.room, message)
+        
+            case "stats":
+                if chat_message.room != "player":
+                    return
+                history = self.game_manager.get_player_history(self.opponent_username, self.mode_key)
+                if not history:
+                    await self.api.send_chat_message(
+                        self.game_info.id_, chat_message.room,
+                        f"No stats yet for {self.mode_key}. Play a casual game first."
+                    )
+                    return
+                w = int(history.get("wins", 0))
+                l = int(history.get("losses", 0))
+                d = int(history.get("draws", 0))
+                s = int(history.get("streak", 0))
+                o = int(history.get("skill_offset", 0))
+                msg = f"{self.mode_key}: {w}W/{l}L/{d}D, streak {s:+d}, skill offset {o:+d}"
+                await self.api.send_chat_message(self.game_info.id_, chat_message.room, msg[:135])
             case command if command.startswith("hint"):
                 if chat_message.room != "player":
                     return
