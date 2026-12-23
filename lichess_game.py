@@ -1,6 +1,7 @@
 import chess.pgn
 import itertools
 import random
+import math
 import struct
 import time
 from collections.abc import Awaitable, Callable, Iterable
@@ -227,6 +228,36 @@ class LichessGame:
             return self.board.san(result.move)
         return None
 
+    @property
+    def player_accuracy(self) -> float | None:
+        """Примерная точность игрока % по разницам оценок между анализами бота.
+        Использует win% формулу Lichess: 50 + 50*(2/(1+exp(-0.00368208*cp)) - 1),
+        затем accuracy = 103.1668*exp(-0.04354*delta) - 3.1669 (clamp 0..100)."""
+        if len(self.scores) < 2:
+            return None
+
+        accuracies: list[float] = []
+        for prev_score, curr_score in zip(self.scores, self.scores[1:]):
+            prev_cp = prev_score.relative.score(mate_score=10000)
+            curr_cp = curr_score.relative.score(mate_score=10000)
+            if prev_cp is None or curr_cp is None:
+                continue
+
+            # win% с точки зрения бота (relative = перспектива бота)
+            win_bot_before = 50.0 + 50.0 * (2.0 / (1.0 + math.exp(-0.00368208 * prev_cp)) - 1.0)
+            win_bot_after = 50.0 + 50.0 * (2.0 / (1.0 + math.exp(-0.00368208 * curr_cp)) - 1.0)
+
+            # для игрока дельта = насколько ухудшилась его позиция (инвертировано)
+            delta = max(0.0, win_bot_after - win_bot_before)
+
+            accuracy = 103.1668 * math.exp(-0.04354 * delta) - 3.1669
+            accuracy = max(0.0, min(100.0, accuracy))
+            accuracies.append(accuracy)
+
+        if not accuracies:
+            return None
+        return round(sum(accuracies) / len(accuracies), 1)
+    
     async def make_move(self) -> LichessMove:
         # Сбрасываем сообщение тренера в начале каждого хода
         self.coach_message = None
