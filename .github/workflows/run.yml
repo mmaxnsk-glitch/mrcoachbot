@@ -81,7 +81,7 @@ jobs:
 
       
       - name: Restore Ollama models
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.ollama
           key: ollama-qwen2.5-3b-v3
@@ -147,7 +147,7 @@ jobs:
           find /home/runner/.ollama /usr/share/ollama/.ollama -maxdepth 4 -type f 2>/dev/null | head -20
 
       - name: Restore player stats
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: player_stats.json
           key: player-stats-${{ github.run_id }}-${{ github.run_attempt }}
@@ -220,14 +220,14 @@ jobs:
 
       - name: Save Ollama models
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.ollama
           key: ollama-qwen2.5-3b-v3
       
       - name: Save player stats
         if: always() && hashFiles('player_stats.json') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: player_stats.json
           key: player-stats-${{ github.run_id }}-${{ github.run_attempt }}
