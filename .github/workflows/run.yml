@@ -96,6 +96,7 @@ jobs:
       - name: Start Ollama server
         env:
           OLLAMA_MODELS: /home/runner/.ollama/models
+          OLLAMA_KEEP_ALIVE: -1
         run: |
           sudo systemctl stop ollama 2>/dev/null || true
           sudo systemctl disable ollama 2>/dev/null || true
@@ -123,6 +124,14 @@ jobs:
           echo "✅ Model ready:"
           ollama list
 
+      - name: Warm up LLM
+        run: |
+          curl -sS --max-time 180 -X POST http://localhost:11434/api/generate \
+            -H "Content-Type: application/json" \
+            -d '{"model":"qwen2.5:3b","prompt":"hi","stream":false,"options":{"num_predict":1}}' \
+            > /dev/null
+          echo "✅ LLM warmed up"
+      
       - name: Debug ollama storage
         if: always()
         run: |
