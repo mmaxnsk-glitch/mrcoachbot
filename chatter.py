@@ -53,6 +53,18 @@ BAD_REPLY_RE = re.compile(
     re.IGNORECASE,
 )
 
+STUDY_SYSTEM_PROMPT = (
+    "You are a sarcastic, rude chess coach writing a short post-game summary for a Lichess Study. "
+    "Write 2-4 short lines of plain text with 1-3 emojis. "
+    "NO Markdown: no **, no ###, no bullet symbols, no tables. "
+    "Max 380 characters total. Use ONLY the provided stats/blunders; never invent moves. "
+    "Roast blunders/mistakes, praise brilliant/great moves if any, mock hint usage if >0. "
+    "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs. "
+    "Reply in the SAME language as the player (English or Russian only; otherwise English). "
+    "If you cannot write a safe chess-only summary, reply exactly BLOCK. "
+    "Never say you are an AI."
+)
+
 COMMANDS = {
     "challenge": "Shows time controls and game modes the bot accepts in challenges.",
     "cpu": "Shows information about the bot's CPU (processor, cores, threads, frequency).",
@@ -429,6 +441,15 @@ class Chatter:
             await self.api.send_chat_message(self.game_info.id_, room, roast[:135])
 
     
+    def _lang_hint(self) -> str:
+        for m in reversed(self.chat_history):
+            if m.get("role") == "user":
+                txt = m.get("content", "")
+                if re.search(r"[А-Яа-яЁё]", txt):
+                    return "Russian"
+                return "English"
+        return "English"
+    
     @staticmethod
     def _mode_key(info: GameInformation) -> str:
         variant = (getattr(info, "variant_name", None) or "standard").lower().replace(" ", "_")
@@ -463,15 +484,16 @@ class Chatter:
     async def generate_study_summary(self, game_result: str) -> str:
         acc = self.lichess_game.player_accuracy
         acc_line = f"🎯 Accuracy: {acc}%\n" if acc is not None else ""
-        summary = (
+        fallback = (
             f"📊 Game summary ({game_result})\n"
             f"{acc_line}"
             f"💀 Blunders: {self.lichess_game.blunders} | ⚠️ Mistakes: {self.lichess_game.mistakes} | "
             f"🌟 Great: {self.lichess_game.great_moves} | 💡 Hints: {self.lichess_game.hints_used}\n"
         )
 
+        blunder_parts: list[str] = []
         if self.lichess_game.blunders > 0:
-            summary += "\nYour blunders:\n"
+            fallback += "\nYour blunders:\n"
             for move_num, comment in self.lichess_game.comments_history.items():
                 if "Blunder" in comment:
                     if "forced mate" in comment:
@@ -480,10 +502,56 @@ class Chatter:
                         loss_str = comment.split("lost about ")[1].split(" pawns")[0]
                     else:
                         loss_str = "?"
-                    summary += f"- Move {(move_num + 1) // 2}: {loss_str}.\n"
+                    move_actual = (move_num + 1) // 2
+                    fallback += f"- Move {move_actual}: {loss_str}.\n"
+                    if len(blunder_parts) < 5:
+                        blunder_parts.append(f"move {move_actual}, {loss_str}")
 
-        summary += "\nScroll down for the full game review and blunder puzzles."
-        return summary
+        fallback += "\nScroll down for the full game review and blunder puzzles."
+
+        # --- LLM part ---
+        try:
+            facts = (
+                f"Result: {game_result}. Mode: {self.mode_key}. "
+                f"Blunders: {self.lichess_game.blunders}, "
+                f"Mistakes: {self.lichess_game.mistakes}, "
+                f"Brilliant: {self.lichess_game.brilliant}, "
+                f"Great: {self.lichess_game.great_moves}, "
+                f"Hints used: {self.lichess_game.hints_used}. "
+                f"Blunder detail: {'; '.join(blunder_parts) if blunder_parts else 'none'}."
+            )
+
+            history = self.game_manager.get_player_history(self.opponent_username, self.mode_key)
+            if history:
+                streak = int(history.get("streak", 0))
+                offset = int(history.get("skill_offset", 0))
+                if streak or offset:
+                    facts += f" Player streak: {streak:+d}, skill offset: {offset:+d}."
+
+            system_prompt = STUDY_SYSTEM_PROMPT + f"\nReply language: {self._lang_hint()}."
+
+            reply = await self.api.query_llm(
+                facts,
+                system_prompt,
+                max_tokens=200,
+                timeout_sec=20.0,
+                max_chars=380,
+            )
+
+            if reply:
+                upper = reply.strip().upper()
+                if (
+                    not upper.startswith("BLOCK")
+                    and not BLOCKED_RE.search(reply)
+                    and not BAD_REPLY_RE.search(reply)
+                ):
+                    reply = reply.replace("{", "(").replace("}", ")").strip()
+                    if reply:
+                        return f"{reply}\n\n{fallback}"
+        except Exception as e:
+            print(f"LLM study summary error: {e}")
+
+        return fallback
     
     async def send_game_report(self) -> None:
         self.game_over = True
