@@ -82,9 +82,11 @@ class LichessGame:
         self.hints_used = 0
         self.comments_history: dict[int, str] = {}
         self.puzzles_fens: list[str] = []
-        self.score_after_bot_cp: int | None = None
+        self.score_after_bot_cp: int | None = None   # bot's perspective, before player's move
         self.best_reply: chess.Move | None = None
-
+        self.best_reply_score: int | None = None     # player's perspective, after best_reply
+        self.second_reply: chess.Move | None = None
+        self.second_reply_score: int | None = None   # player's perspective, after 2nd best
     @classmethod
     async def acreate(
         cls, api: API, config: Config, username: str, game_info: GameInformation,
@@ -230,6 +232,66 @@ class LichessGame:
             return self.board.san(result.move)
         return None
 
+    def _detect_sacrifice(self, info: chess.engine.InfoDict, player_color: bool) -> bool:
+        """True if player's move left material hanging (bot's best reply captures ≥3 pts) but eval still ok for player."""
+        pv = info.get("pv") or []
+        if not pv:
+            return False
+        bot_best = pv[0]
+        if not self.board.is_capture(bot_best):
+            return False
+        captured = self.board.piece_at(bot_best.to_square)
+        if not captured or captured.color != player_color:
+            return False
+        values = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+        if values.get(captured.piece_type, 0) < 3:
+            return False
+        sc = info.get("score")
+        if sc is None:
+            return False
+        player_cp = sc.pov(player_color).score(mate_score=10000)
+        if player_cp is None:
+            return False
+        return player_cp >= -100
+
+    async def _analyze_position_for_player(self) -> None:
+        """After bot's move: multipv=2 analysis for player's best replies."""
+        try:
+            player_color = chess.BLACK if self.is_white else chess.WHITE
+            bot_color = chess.WHITE if self.is_white else chess.BLACK
+            analysis = await self.engine.engine.analyse(
+                self.board, chess.engine.Limit(time=0.15), multipv=2
+            )
+            if not isinstance(analysis, list):
+                analysis = [analysis] if analysis else []
+            if analysis:
+                first = analysis[0]
+                pv = first.get("pv") or []
+                self.best_reply = pv[0] if pv else None
+                sc = first.get("score")
+                self.best_reply_score = sc.pov(player_color).score(mate_score=10000) if sc else None
+                self.score_after_bot_cp = sc.pov(bot_color).score(mate_score=10000) if sc else None
+            else:
+                self.best_reply = None
+                self.best_reply_score = None
+                self.score_after_bot_cp = None
+            if len(analysis) >= 2:
+                second = analysis[1]
+                pv2 = second.get("pv") or []
+                self.second_reply = pv2[0] if pv2 else None
+                sc2 = second.get("score")
+                self.second_reply_score = sc2.pov(player_color).score(mate_score=10000) if sc2 else None
+            else:
+                self.second_reply = None
+                self.second_reply_score = None
+        except Exception as e:
+            print(f"Player analysis error: {e}")
+            self.best_reply = None
+            self.best_reply_score = None
+            self.second_reply = None
+            self.second_reply_score = None
+            self.score_after_bot_cp = None
+    
     @property
     def player_accuracy(self) -> float | None:
         """Примерная точность игрока % по разницам оценок между анализами бота.
@@ -261,11 +323,9 @@ class LichessGame:
         return round(sum(accuracies) / len(accuracies), 1)
     
     async def make_move(self) -> LichessMove:
-        # Сбрасываем сообщение тренера в начале каждого хода
         self.coach_message = None
         self.last_coach_event = None
 
-        # Если уровень 10 или ниже, отключаем книги и базы (чтобы бот не читерил)
         use_books_and_bases = self.skill_level is None or self.skill_level > 10
 
         if use_books_and_bases:
@@ -277,15 +337,18 @@ class LichessGame:
                     print(f"{move_response.public_message} {move_response.private_message}".strip())
                     self.last_message = move_response.public_message
                     self.last_pv = move_response.pv
-                    self.score_after_bot_cp = None
+                    # book/cloud/egtb move: no deep multipv analysis
                     self.best_reply = None
+                    self.best_reply_score = None
+                    self.second_reply = None
+                    self.second_reply_score = None
+                    self.score_after_bot_cp = None
                     return LichessMove(
                         move_response.move.uci(),
                         self._offer_draw(move_response.trusted_eval, move_response.is_draw),
                         self._resign(move_response.trusted_eval, move_response.is_lost),
                     )
 
-        # Идем к движку (Stockfish)
         move, info = await self.engine.make_move(self.board, *self.engine_times, self.skill_level)
 
         # --- ЛОГИКА ТРЕНЕРА ---
@@ -297,8 +360,24 @@ class LichessGame:
                     prev_score = self.scores[-1].relative
                     prev_cp = prev_score.score(mate_score=10000) if prev_score else 0
                 new_cp = new_score.score(mate_score=10000) if new_score else 0
-
                 loss = new_cp - prev_cp
+
+                player_color = chess.BLACK if self.is_white else chess.WHITE
+                player_move = self.board.peek() if self.board.move_stack else None
+
+                was_best = (
+                    player_move is not None
+                    and self.best_reply is not None
+                    and player_move == self.best_reply
+                )
+                gap_best_second = None
+                if self.best_reply_score is not None and self.second_reply_score is not None:
+                    gap_best_second = self.best_reply_score - self.second_reply_score
+                challenging = (
+                    self.best_reply_score is not None
+                    and -300 <= self.best_reply_score <= 300
+                )
+                was_sacrifice = self._detect_sacrifice(info, player_color)
 
                 if loss >= 300:
                     if loss >= 2000:
@@ -319,20 +398,19 @@ class LichessGame:
                     self.coach_message = f"Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns."
                     self.mistakes += 1
                     ev_type = "mistake"
-                elif loss <= -300:
-                    self.coach_message = f"Move {self.board.fullmove_number}: Brilliant move! You completely turned the tables!"
+                elif was_best and was_sacrifice and challenging:
+                    self.coach_message = f"Move {self.board.fullmove_number}: Brilliant move! A sacrifice that keeps you in the game."
                     self.brilliant += 1
                     ev_type = "brilliant"
-                elif loss <= -100:
-                    self.coach_message = f"Move {self.board.fullmove_number}: Great move! You improved your position significantly."
+                elif was_best and gap_best_second is not None and gap_best_second >= 100 and challenging:
+                    self.coach_message = f"Move {self.board.fullmove_number}: Great move! The only good move in this position."
                     self.great_moves += 1
                     ev_type = "great"
                 else:
                     ev_type = None
 
-                # «Better was …» для blunder/mistake — из best_reply (лучший ход для игрока после нашего хода)
+                # «Better was …» — только для blunder/mistake
                 if self.coach_message and ev_type in ("blunder", "mistake") and self.best_reply is not None:
-                    player_move = self.board.peek() if self.board.move_stack else None
                     if player_move is not None and player_move != self.best_reply:
                         try:
                             board_before_player = self.board.copy()
@@ -369,20 +447,8 @@ class LichessGame:
 
         self.board.push(move)
 
-        # --- Анализ после нашего хода: оценка и лучший ответ для игрока ---
-        try:
-            analysis = await self.engine.engine.analyse(self.board, chess.engine.Limit(time=0.1))
-            bot_color = chess.WHITE if self.is_white else chess.BLACK
-            sc = analysis.get("score")
-            if sc is not None:
-                self.score_after_bot_cp = sc.pov(bot_color).score(mate_score=10000)
-            else:
-                self.score_after_bot_cp = None
-            pv = analysis.get("pv") or []
-            self.best_reply = pv[0] if pv else None
-        except Exception:
-            self.score_after_bot_cp = None
-            self.best_reply = None
+        # multipv=2 analysis for next turn's Great/Brilliant detection
+        await self._analyze_position_for_player()
 
         if len(self.board.move_stack) <= 2:
             await self.engine.start_pondering(self.board)
