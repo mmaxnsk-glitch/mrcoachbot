@@ -82,6 +82,8 @@ class LichessGame:
         self.hints_used = 0
         self.comments_history: dict[int, str] = {}
         self.puzzles_fens: list[str] = []
+        self.score_after_bot_cp: int | None = None
+        self.best_reply: chess.Move | None = None
 
     @classmethod
     async def acreate(
@@ -262,7 +264,7 @@ class LichessGame:
         # Сбрасываем сообщение тренера в начале каждого хода
         self.coach_message = None
         self.last_coach_event = None
-        
+
         # Если уровень 10 или ниже, отключаем книги и базы (чтобы бот не читерил)
         use_books_and_bases = self.skill_level is None or self.skill_level > 10
 
@@ -275,6 +277,8 @@ class LichessGame:
                     print(f"{move_response.public_message} {move_response.private_message}".strip())
                     self.last_message = move_response.public_message
                     self.last_pv = move_response.pv
+                    self.score_after_bot_cp = None
+                    self.best_reply = None
                     return LichessMove(
                         move_response.move.uci(),
                         self._offer_draw(move_response.trusted_eval, move_response.is_draw),
@@ -288,8 +292,10 @@ class LichessGame:
         if "score" in info:
             new_score = info["score"].relative
             if self.scores:
-                prev_score = self.scores[-1].relative
-                prev_cp = prev_score.score(mate_score=10000) if prev_score else 0
+                prev_cp = self.score_after_bot_cp
+                if prev_cp is None:
+                    prev_score = self.scores[-1].relative
+                    prev_cp = prev_score.score(mate_score=10000) if prev_score else 0
                 new_cp = new_score.score(mate_score=10000) if new_score else 0
 
                 loss = new_cp - prev_cp
@@ -324,6 +330,18 @@ class LichessGame:
                 else:
                     ev_type = None
 
+                # «Better was …» для blunder/mistake — из best_reply (лучший ход для игрока после нашего хода)
+                if self.coach_message and ev_type in ("blunder", "mistake") and self.best_reply is not None:
+                    player_move = self.board.peek() if self.board.move_stack else None
+                    if player_move is not None and player_move != self.best_reply:
+                        try:
+                            board_before_player = self.board.copy()
+                            board_before_player.pop()
+                            better_san = board_before_player.san(self.best_reply)
+                            self.coach_message += f" Better was {better_san}."
+                        except Exception:
+                            pass
+
                 if self.coach_message:
                     self.comments_history[len(self.board.move_stack)] = self.coach_message
                     last_san = None
@@ -350,6 +368,22 @@ class LichessGame:
         self.last_pv = info.get("pv", [])
 
         self.board.push(move)
+
+        # --- Анализ после нашего хода: оценка и лучший ответ для игрока ---
+        try:
+            analysis = await self.engine.engine.analyse(self.board, chess.engine.Limit(time=0.1))
+            bot_color = chess.WHITE if self.is_white else chess.BLACK
+            sc = analysis.get("score")
+            if sc is not None:
+                self.score_after_bot_cp = sc.pov(bot_color).score(mate_score=10000)
+            else:
+                self.score_after_bot_cp = None
+            pv = analysis.get("pv") or []
+            self.best_reply = pv[0] if pv else None
+        except Exception:
+            self.score_after_bot_cp = None
+            self.best_reply = None
+
         if len(self.board.move_stack) <= 2:
             await self.engine.start_pondering(self.board)
 
