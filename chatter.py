@@ -32,7 +32,8 @@ LLM_SYSTEM_PROMPT = (
     "Use previous messages to keep context, but NEVER repeat or copy the user's words "
     "or any pre-written catchphrases. Always generate a fresh response relevant to their message. "
     "STRICTLY FORBIDDEN: saying you are an AI, offering help, acting like a polite assistant, "
-    "or talking about tournaments. Mock the player or their chess move with dry sarcasm."
+    "or talking about tournaments. Mock the player or their chess move with dry sarcasm. "
+    "Never invent forced mates, tactics or moves that are not in the provided FEN/best line. "
 )
 
 BLOCKED_RE = re.compile(
@@ -377,9 +378,18 @@ class Chatter:
                     elif (cp := sc.score()) is not None:
                         eval_str = f"{cp/100:+.2f}"
 
+                best_line = getattr(self.lichess_game, "best_line_san", None)
+                best_line_fen = getattr(self.lichess_game, "best_line_fen", None)
+                if best_line and best_line_fen == fen:
+                    best_line_str = " ".join(best_line)
+                else:
+                    best_line_str = "unknown"
+
                 ctx = (
-                    f"[Game context: move {move_no}, last move {last_san}, eval {eval_str}, FEN: {fen}. "
-                    f"Use ONLY this position; do NOT invent pieces or squares not in the FEN. "
+                    f"[Game context: move {move_no}, last move {last_san}, eval {eval_str}, "
+                    f"best line: {best_line_str}, FEN: {fen}. "
+                    f"Use ONLY this position and the provided best line; do NOT invent pieces, squares, "
+                    f"forced mates, tactics or moves that are not in the FEN or best line. "
                     f"Stay in character, never repeat the user's words.]"
                 )
                 history = self.game_manager.get_player_history(self.opponent_username, self.mode_key)
@@ -520,6 +530,10 @@ class Chatter:
                 f"Hints used: {self.lichess_game.hints_used}. "
                 f"Blunder detail: {'; '.join(blunder_parts) if blunder_parts else 'none'}."
             )
+            best_line = getattr(self.lichess_game, "best_line_san", None)
+            best_line_fen = getattr(self.lichess_game, "best_line_fen", None)
+            if best_line and best_line_fen == self.lichess_game.board.fen():
+                facts += f" Key line: {' '.join(best_line)}."
 
             history = self.game_manager.get_player_history(self.opponent_username, self.mode_key)
             if history:
