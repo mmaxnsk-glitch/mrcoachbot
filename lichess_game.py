@@ -87,6 +87,8 @@ class LichessGame:
         self.best_reply_score: int | None = None     # player's perspective, after best_reply
         self.second_reply: chess.Move | None = None
         self.second_reply_score: int | None = None   # player's perspective, after 2nd best
+        self.best_line_san: list[str] | None = None
+        self.best_line_fen: str | None = None
     @classmethod
     async def acreate(
         cls, api: API, config: Config, username: str, game_info: GameInformation,
@@ -284,6 +286,25 @@ class LichessGame:
             else:
                 self.second_reply = None
                 self.second_reply_score = None
+            # сохраняем PV лучшей линии в SAN (первые 4 хода)
+            self.best_line_san = None
+            if analysis:
+                pv_moves = analysis[0].get("pv") or []
+                if pv_moves:
+                    try:
+                        tmp_board = self.board.copy()
+                        san_list = []
+                        for mv in pv_moves[:4]:
+                            if mv not in tmp_board.legal_moves:
+                                break
+                            san_list.append(tmp_board.san(mv))
+                            tmp_board.push(mv)
+                        if san_list:
+                            self.best_line_san = san_list
+                            self.best_line_fen = self.board.fen()
+                    except Exception:
+                        self.best_line_san = None
+                        self.best_line_fen = None
         except Exception as e:
             print(f"Player analysis error: {e}")
             self.best_reply = None
@@ -291,6 +312,8 @@ class LichessGame:
             self.second_reply = None
             self.second_reply_score = None
             self.score_after_bot_cp = None
+            self.best_line_san = None
+            self.best_line_fen = None
     
     @property
     def player_accuracy(self) -> float | None:
@@ -343,6 +366,8 @@ class LichessGame:
                     self.second_reply = None
                     self.second_reply_score = None
                     self.score_after_bot_cp = None
+                    self.best_line_san = None
+                    self.best_line_fen = None
                     return LichessMove(
                         move_response.move.uci(),
                         self._offer_draw(move_response.trusted_eval, move_response.is_draw),
@@ -507,6 +532,13 @@ class LichessGame:
             self.board.pop()
         if self.is_our_turn and len(self.board.move_stack) > 0:
             self.board.pop()
+        self.best_reply = None
+        self.best_reply_score = None
+        self.second_reply = None
+        self.second_reply_score = None
+        self.score_after_bot_cp = None
+        self.best_line_san = None
+        self.best_line_fen = None
         self.last_pv.clear()
         await self.start_pondering()
 
