@@ -473,7 +473,7 @@ class LichessGame:
         self.board.push(move)
 
         # multipv=2 analysis for next turn's Great/Brilliant detection
-        await self._analyze_position_for_player()
+        #await self._analyze_position_for_player()
 
         if len(self.board.move_stack) <= 2:
             await self.engine.start_pondering(self.board)
