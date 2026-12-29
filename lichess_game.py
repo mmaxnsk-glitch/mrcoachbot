@@ -4,6 +4,7 @@ import random
 import math
 import struct
 import time
+import asyncio
 from collections.abc import Awaitable, Callable, Iterable
 from itertools import islice
 from operator import itemgetter
@@ -472,15 +473,32 @@ class LichessGame:
 
         self.board.push(move)
 
-        # multipv=2 analysis for next turn's Great/Brilliant detection
-        #await self._analyze_position_for_player()
+        # остановить pondering, если движок занят
+        try:
+            await self.engine.stop_pondering(self.board)
+        except Exception:
+            pass
 
+        # анализ не должен блокировать ход дольше 1 секунды
+        try:
+            await asyncio.wait_for(self._analyze_position_for_player(), timeout=0.5)
+        except asyncio.TimeoutError:
+            print("Player analysis timeout")
+            self.best_reply = None
+            self.best_reply_score = None
+            self.second_reply = None
+            self.second_reply_score = None
+            self.score_after_bot_cp = None
+            self.best_line_san = None
+            self.best_line_fen = None
+        except Exception as e:
+            print(f"Player analysis skipped: {e!r}")
+            
         if len(self.board.move_stack) <= 2:
             await self.engine.start_pondering(self.board)
 
         return LichessMove(move.uci(), self._offer_draw(), self._resign())
-
-
+        
     def get_pgn(self, result: str = "*") -> str:
         """Генерирует PGN текущей партии с комментариями тренера и оценками."""
         import datetime
