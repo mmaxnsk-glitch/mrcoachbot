@@ -46,6 +46,16 @@ class API:
         self.external_session = aiohttp.ClientSession(headers={"User-Agent": f"BotLi/{config.version}"})
 
 
+    @retry(**JSON_RETRY_CONDITIONS)
+    async def get_account_playing(self) -> list[dict[str, Any]]:
+        async with self.lichess_session.get(
+            "https://lichess.org/api/account/playing"
+        ) as response:
+            if response.status != 200:
+                return []
+            data = await response.json()
+            return data.get("nowPlaying", [])
+        
     async def query_llm(
         self,
         user_text: str,
