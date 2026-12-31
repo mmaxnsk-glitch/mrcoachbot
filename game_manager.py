@@ -411,8 +411,9 @@ class GameManager:
             game_manager=self,
             skill_level=self.get_skill_level(game_event["id"]),
         )
-        white = game_event.get("white") or {}
-        black = game_event.get("black") or {}
+        players = game_event.get("players") or {}
+        white = players.get("white") or game_event.get("white") or {}
+        black = players.get("black") or game_event.get("black") or {}
         bot = self.username.lower()
         opp_id = None
         if white.get("name", "").lower() == bot:
