@@ -41,6 +41,17 @@ class ChallengeValidator:
             print("Concurrency exhausted due to tournaments.")
             return DeclineReason.LATER
 
+        challenger = challenge_event["challenger"]
+        challenger_id = (challenger.get("id") or challenger.get("name", "")).lower()
+        if challenger_id in self.game_manager.active_opponent_ids:
+            print(f"Already playing a game against {challenger.get('name')}.")
+            return DeclineReason.LATER
+
+        challenger_name = challenger.get("name", "").lower()
+        if any(c.opponent_username.lower() == challenger_name for c in self.game_manager.open_challenges):
+            print(f"Challenge from {challenger.get('name')} is already in queue.")
+            return DeclineReason.LATER
+
         if challenge_event["challenger"]["id"] in self.config.whitelist:
             return
 
