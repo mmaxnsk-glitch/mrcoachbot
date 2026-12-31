@@ -254,10 +254,12 @@ class GameManager:
                     continue
                 self.correspondence_resume_in_flight.add(gid)
                 print(f"Correspondence: resuming game {gid} (our turn)")
+                opp = g.get("opponent") or {}
+                opp_id = (opp.get("id") or opp.get("username") or opp.get("name") or "").lower() or None
                 self.on_game_started({
                     "id": gid,
                     "speed": "correspondence",
-                    "opponent": g.get("opponent") or {},
+                    "opponent": {"id": opp_id} if opp_id else {},
                 })
     
     def start_matchmaking(self) -> None:
@@ -409,8 +411,17 @@ class GameManager:
             game_manager=self,
             skill_level=self.get_skill_level(game_event["id"]),
         )
-        opponent = game_event.get("opponent") or {}
-        opp_id = opponent.get("id")
+        white = game_event.get("white") or {}
+        black = game_event.get("black") or {}
+        bot = self.username.lower()
+        opp_id = None
+        if white.get("name", "").lower() == bot:
+            opp_id = (black.get("id") or black.get("name") or "").lower() or None
+        elif black.get("name", "").lower() == bot:
+            opp_id = (white.get("id") or white.get("name") or "").lower() or None
+        if not opp_id:
+            opp = game_event.get("opponent") or {}
+            opp_id = (opp.get("id") or opp.get("username") or opp.get("name") or "").lower() or None
         if opp_id:
             self.active_opponent_ids.add(opp_id)
             self.game_to_opponent[game_event["id"]] = opp_id
