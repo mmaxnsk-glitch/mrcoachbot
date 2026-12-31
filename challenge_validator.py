@@ -23,10 +23,13 @@ class ChallengeValidator:
             print('Time control "UltraBullet" is not allowed for bots.')
             return DeclineReason.TIME_CONTROL
 
-        if speed == "correspondence":
-            print('Time control "Correspondence" is not supported by BotLi.')
-            return DeclineReason.TIME_CONTROL
-
+        is_correspondence = speed == "correspondence"
+        if is_correspondence:
+            days = challenge_event["timeControl"].get("days")
+            if days != 1:
+                print(f'Correspondence: only 1-day-per-move games are accepted (got days={days!r}).')
+                return DeclineReason.TIME_CONTROL
+                
         variant: str = challenge_event["variant"]["key"]
         if variant not in self.config.challenge.variants:
             print(f'Variant "{variant}" is not allowed according to config.')
@@ -59,37 +62,38 @@ class ChallengeValidator:
             print("Only bots are allowed according to config.")
             return DeclineReason.ONLY_BOT
 
-        increment: int = challenge_event["timeControl"]["increment"]
-        initial: int = challenge_event["timeControl"]["limit"]
-        speeds = self.config.challenge.bot_time_controls if is_bot else self.config.challenge.human_time_controls
-        if not speeds:
-            print("No time control is allowed according to config.")
-            return DeclineReason.GENERIC
+        if not is_correspondence:
+            increment: int = challenge_event["timeControl"]["increment"]
+            initial: int = challenge_event["timeControl"]["limit"]
+            speeds = self.config.challenge.bot_time_controls if is_bot else self.config.challenge.human_time_controls
+            if not speeds:
+                print("No time control is allowed according to config.")
+                return DeclineReason.GENERIC
 
-        time_controls = self.bot_time_controls if is_bot else self.human_time_controls
-        if speed not in speeds and (initial, increment) not in time_controls:
-            print(f'Time control "{speed}" is not allowed according to config.')
-            return DeclineReason.TIME_CONTROL
+            time_controls = self.bot_time_controls if is_bot else self.human_time_controls
+            if speed not in speeds and (initial, increment) not in time_controls:
+                print(f'Time control "{speed}" is not allowed according to config.')
+                return DeclineReason.TIME_CONTROL
 
-        if increment < self.min_increment:
-            print(f"Increment {increment} is too short according to config.")
-            return DeclineReason.TOO_FAST
+            if increment < self.min_increment:
+                print(f"Increment {increment} is too short according to config.")
+                return DeclineReason.TOO_FAST
 
-        if increment > self.max_increment:
-            print(f"Increment {increment} is too long according to config.")
-            return DeclineReason.TOO_SLOW
+            if increment > self.max_increment:
+                print(f"Increment {increment} is too long according to config.")
+                return DeclineReason.TOO_SLOW
 
-        if initial < self.min_initial:
-            print(f"Initial time {initial} is too short according to config.")
-            return DeclineReason.TOO_FAST
+            if initial < self.min_initial:
+                print(f"Initial time {initial} is too short according to config.")
+                return DeclineReason.TOO_FAST
 
-        if initial > self.max_initial:
-            print(f"Initial time {initial} is too long according to config.")
-            return DeclineReason.TOO_SLOW
+            if initial > self.max_initial:
+                print(f"Initial time {initial} is too long according to config.")
+                return DeclineReason.TOO_SLOW
 
-        if is_bot and speed == "bullet" and increment == 0 and self.config.challenge.bullet_with_increment_only:
-            print("Bullet against bots is only allowed with increment according to config.")
-            return DeclineReason.TOO_FAST
+            if is_bot and speed == "bullet" and increment == 0 and self.config.challenge.bullet_with_increment_only:
+                print("Bullet against bots is only allowed with increment according to config.")
+                return DeclineReason.TOO_FAST
 
         is_rated: bool = challenge_event["rated"]
         is_casual = not is_rated
