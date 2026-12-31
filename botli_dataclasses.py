@@ -179,8 +179,18 @@ class GameInformation:
         black_rating = game_full_event["black"].get("rating")
         black_ai_level = game_full_event["black"].get("aiLevel")
         black_provisional = game_full_event["black"].get("provisional", False)
-        initial_time_ms = game_full_event["clock"]["initial"]
-        increment_ms = game_full_event["clock"]["increment"]
+        clock = game_full_event.get("clock")
+        if clock is not None:
+            initial_time_ms = clock["initial"]
+            increment_ms = clock["increment"]
+        else:
+            days_per_turn = (
+                game_full_event.get("daysPerTurn")
+                or game_full_event.get("timeControl", {}).get("daysPerTurn")
+                or 1
+            )
+            initial_time_ms = days_per_turn * 86_400_000
+            increment_ms = 0
         speed = game_full_event["speed"]
         rated = game_full_event["rated"]
         variant = Variant(game_full_event["variant"]["key"])
