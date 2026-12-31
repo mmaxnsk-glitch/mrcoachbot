@@ -404,8 +404,13 @@ class LichessGame:
                     and -300 <= self.best_reply_score <= 300
                 )
                 was_sacrifice = self._detect_sacrifice(info, player_color)
+                prev_decided = prev_cp is not None and abs(prev_cp) >= 1500
 
-                if loss >= 300:
+
+                if prev_decided:
+                    # position was already decided (≥15 pawns) — skip coach spam
+                    ev_type = None
+                elif loss >= 300:
                     if loss >= 2000:
                         self.coach_message = (
                             f"Move {self.board.fullmove_number}: Blunder! That's practically a forced mate — you're completely lost."
