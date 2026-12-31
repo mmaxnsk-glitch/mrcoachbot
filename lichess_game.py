@@ -591,6 +591,8 @@ class LichessGame:
 
     @property
     def engine_times(self) -> tuple[float, float, float]:
+        if getattr(self.game_info, "speed", None) == "correspondence":
+            return 60.0, 60.0, 0.0
         if self.is_white:
             if self.white_time > self.move_overhead:
                 white_time = self.white_time - self.move_overhead
