@@ -44,6 +44,8 @@ class GameManager:
         self.skill_levels: dict[str, int] = self._load_skill_levels()
         self.player_stats_file = "player_stats.json"
         self.player_stats: dict[str, dict] = self._load_player_stats()
+        self.correspondence_checkin_period = 600  # секунд между проверками активных correspondence-игр
+        self.correspondence_resume_in_flight: set[str] = set()
 
     def stop(self):
         self.is_running = False
@@ -153,6 +155,7 @@ class GameManager:
         self._save_skill_levels()
 
     async def run(self) -> None:
+        asyncio.create_task(self.correspondence_poller())
         while self.is_running:
             try:
                 async with asyncio.timeout_at(self.next_matchmaking):
@@ -219,6 +222,38 @@ class GameManager:
         self.started_game_events.append(game_event)
         self.changed_event.set()
 
+
+    async def correspondence_poller(self) -> None:
+        """Polling-цикл для correspondence: подхватывает игры, начавшиеся пока бот был оффлайн.
+        Использует GET /api/account/playing, чтобы найти активные заочные игры, где ход наш."""
+        while self.is_running:
+            await asyncio.sleep(self.correspondence_checkin_period)
+            if not self.is_running:
+                return
+            try:
+                playing = await self.api.get_account_playing()
+            except Exception as e:
+                print(f"Correspondence poll error: {e!r}")
+                continue
+
+            for g in playing:
+                if g.get("speed") != "correspondence":
+                    continue
+                if not g.get("isMyTurn"):
+                    continue
+                gid = g.get("gameId")
+                if not gid:
+                    continue
+                if gid in self.correspondence_resume_in_flight:
+                    continue
+                if gid in {game.game_id for game in self.tasks.values()}:
+                    continue
+                if gid in {evt["id"] for evt in self.started_game_events}:
+                    continue
+                self.correspondence_resume_in_flight.add(gid)
+                print(f"Correspondence: resuming game {gid} (our turn)")
+                self.on_game_started({"id": gid, "speed": "correspondence"})
+    
     def start_matchmaking(self) -> None:
         self.matchmaking_enabled = True
         self._set_next_matchmaking(1)
@@ -326,6 +361,7 @@ class GameManager:
 
     def _task_callback(self, task: Task[None]) -> None:
         game = self.tasks.pop(task)
+        self.correspondence_resume_in_flight.discard(game.game_id)
 
         # --- ОЧИСТКА SKILL LEVEL ---
         if game.game_id in self.skill_levels:
