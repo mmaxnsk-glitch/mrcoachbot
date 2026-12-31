@@ -4,7 +4,7 @@ engines:
   standard:                               # Engine used for standard chess and when no suitable special engine is configured.
     dir: "./engines"                      # Directory containing the engine.
     name: "stockfish"             # Binary name of the engine to use.
-    ponder: true                          # Think on opponent's time.
+    ponder: false                          # Think on opponent's time.
     silence_stderr: false                 # Suppresses stderr output.
     move_overhead_multiplier: 1.0         # Increase if your bot flags games too often. Default move overhead is 1 second per 1 minute initital time.
     uci_options:                          # Arbitrary UCI options passed to the engine.
@@ -238,10 +238,8 @@ messages:
   greeting_spectators: "Welcome! I'm {me}. Grab some popcorn and watch me coach (or roast) {opponent}. Type !help for commands." # Message sent to the spectators at the beginning of a game.
   goodbye_spectators: "Hope you enjoyed the show. Type !pv if you want to see the line I was going to destroy them with. Goodbye!"                                           # Message sent to the spectators after the end of a game.
 
-whitelist:                                # List of users whose challenges are always accepted.
-# - Username1
-# - Username2
-
+whitelist:
+  - hihihihahahaha_xray
 blacklist:                                # List of users who are not challenged and whose challenges are declined.
 #- TakticproChess
 #- PureDefeat
