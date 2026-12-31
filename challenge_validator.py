@@ -25,9 +25,9 @@ class ChallengeValidator:
 
         is_correspondence = speed == "correspondence"
         if is_correspondence:
-            days = challenge_event["timeControl"].get("days")
+            days = challenge_event["timeControl"].get("daysPerTurn")
             if days != 1:
-                print(f'Correspondence: only 1-day-per-move games are accepted (got days={days!r}).')
+                print(f'Correspondence: only 1-day-per-move games are accepted (got daysPerTurn={days!r}).')
                 return DeclineReason.TIME_CONTROL
                 
         variant: str = challenge_event["variant"]["key"]
