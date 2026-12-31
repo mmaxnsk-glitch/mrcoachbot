@@ -46,6 +46,8 @@ class GameManager:
         self.player_stats: dict[str, dict] = self._load_player_stats()
         self.correspondence_checkin_period = 600  # секунд между проверками активных correspondence-игр
         self.correspondence_resume_in_flight: set[str] = set()
+        self.active_opponent_ids: set[str] = set()
+        self.game_to_opponent: dict[str, str] = {}
 
     def stop(self):
         self.is_running = False
@@ -252,7 +254,11 @@ class GameManager:
                     continue
                 self.correspondence_resume_in_flight.add(gid)
                 print(f"Correspondence: resuming game {gid} (our turn)")
-                self.on_game_started({"id": gid, "speed": "correspondence"})
+                self.on_game_started({
+                    "id": gid,
+                    "speed": "correspondence",
+                    "opponent": g.get("opponent") or {},
+                })
     
     def start_matchmaking(self) -> None:
         self.matchmaking_enabled = True
@@ -363,6 +369,9 @@ class GameManager:
         game = self.tasks.pop(task)
         self.correspondence_resume_in_flight.discard(game.game_id)
 
+        opp_id = self.game_to_opponent.pop(game.game_id, None)
+        if opp_id and opp_id not in self.game_to_opponent.values():
+            self.active_opponent_ids.discard(opp_id)
         # --- ОЧИСТКА SKILL LEVEL ---
         if game.game_id in self.skill_levels:
             del self.skill_levels[game.game_id]
@@ -400,6 +409,11 @@ class GameManager:
             game_manager=self,
             skill_level=self.get_skill_level(game_event["id"]),
         )
+        opponent = game_event.get("opponent") or {}
+        opp_id = opponent.get("id")
+        if opp_id:
+            self.active_opponent_ids.add(opp_id)
+            self.game_to_opponent[game_event["id"]] = opp_id
         task = asyncio.create_task(game.run())
         task.add_done_callback(self._task_callback)
         self.tasks[task] = game
