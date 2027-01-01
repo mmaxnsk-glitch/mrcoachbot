@@ -542,6 +542,53 @@ class LichessGame:
         exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=True)
         return game.accept(exporter)
         
+    def build_move_records(self) -> list[dict[str, Any]]:
+        board = self.board.copy()
+        while board.move_stack:
+            board.pop()
+
+        bot_name = (
+            self.game_info.white_name
+            if self.is_white
+            else self.game_info.black_name
+        ).lower()
+
+        records: list[dict[str, Any]] = []
+        for ply, move in enumerate(self.board.move_stack, start=1):
+            mover_is_white = board.turn
+            mover_name = self.game_info.white_name if mover_is_white else self.game_info.black_name
+
+            try:
+                san = board.san(move)
+            except Exception:
+                san = move.uci()
+
+            is_capture = board.is_capture(move)
+            is_castling = board.is_castling(move)
+            board.push(move)
+            is_check = board.is_check()
+
+            reason = "improves position"
+            if is_capture:
+                reason = "captures"
+            elif is_check:
+                reason = "gives check"
+            elif is_castling:
+                reason = "castles"
+
+            records.append({
+                "ply": ply,
+                "move_no": (ply + 1) // 2,
+                "side": "White" if mover_is_white else "Black",
+                "mover": mover_name,
+                "is_bot": mover_name.lower() == bot_name,
+                "san": san,
+                "reason": reason,
+                "existing": self.comments_history.get(ply, ""),
+            })
+
+        return records
+    
     def update(self, game_state_event: dict[str, Any]) -> bool:
         self.white_time = game_state_event["wtime"] / 1000
         self.black_time = game_state_event["btime"] / 1000
