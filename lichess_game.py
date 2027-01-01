@@ -429,6 +429,9 @@ class LichessGame:
                     self.coach_message = f"Move {self.board.fullmove_number}: Mistake. You lost about {loss/100:.1f} pawns."
                     self.mistakes += 1
                     ev_type = "mistake"
+                elif loss >= 50:
+                    self.coach_message = f"Move {self.board.fullmove_number}: Inaccuracy. You lost about {loss/100:.1f} pawns."
+                    ev_type = "inaccuracy"
                 elif was_best and was_sacrifice and challenging:
                     self.coach_message = f"Move {self.board.fullmove_number}: Brilliant move! A sacrifice that keeps you in the game."
                     self.brilliant += 1
@@ -441,7 +444,7 @@ class LichessGame:
                     ev_type = None
 
                 # «Better was …» — только для blunder/mistake
-                if self.coach_message and ev_type in ("blunder", "mistake") and self.best_reply is not None:
+                if self.coach_message and ev_type in ("blunder", "mistake", "inaccuracy") and self.best_reply is not None:
                     if player_move is not None and player_move != self.best_reply:
                         try:
                             board_before_player = self.board.copy()
@@ -529,6 +532,8 @@ class LichessGame:
                     node.nags.add(chess.pgn.NAG_BLUNDER)
                 elif "Mistake" in comment:
                     node.nags.add(chess.pgn.NAG_MISTAKE)
+                elif "Inaccuracy" in comment:
+                    node.nags.add(chess.pgn.NAG_DUBIOUS_MOVE)
                 elif "Brilliant" in comment:
                     node.nags.add(chess.pgn.NAG_BRILLIANT_MOVE)
                 elif "Great" in comment:
