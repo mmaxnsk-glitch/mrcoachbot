@@ -153,7 +153,12 @@ class Game:
                         game_result = "0-1"
                     else:
                         game_result = "1/2-1/2"
-                        
+
+                    try:
+                        await chatter.generate_all_move_comments()
+                    except Exception as e:
+                        print(f"Study move comments skipped: {e!r}")
+
                     pgn = lichess_game.get_pgn(game_result)
                     opponent_name = info.black_name if lichess_game.is_white else info.white_name
                     
