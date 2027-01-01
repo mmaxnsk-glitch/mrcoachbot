@@ -407,11 +407,23 @@ class Chatter:
 
             system_prompt = LLM_SYSTEM_PROMPT + "\n" + ctx
 
-            reply = await self.api.query_llm(
+            reply = await self.api.query_gemini(
                 chat_message.text,
                 system_prompt,
                 history=history_snapshot,
+                max_tokens=1024,
+                timeout_sec=15.0,
+                max_chars=135,
             )
+            if not reply:
+                reply = await self.api.query_llm(
+                    chat_message.text,
+                    system_prompt,
+                    history=history_snapshot,
+                    max_tokens=60,
+                    timeout_sec=12.0,
+                    max_chars=135,
+                )
             if not reply:
                 return
 
