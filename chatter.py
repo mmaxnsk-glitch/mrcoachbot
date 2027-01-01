@@ -5,6 +5,8 @@ import re
 import os
 import time
 import platform
+import json
+from typing import Any
 from collections import defaultdict
 
 import psutil
@@ -486,11 +488,185 @@ class Chatter:
             return
         if room != "player":
             return
-        if fallback:
+        if not fallback:
+            return
+
+        speed = getattr(self.game_info, "speed", None)
+        if speed != "correspondence":
+            await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
+            return
+
+        # correspondence: Gemini -> Ollama -> fallback
+        try:
+            board = self.lichess_game.board
+            fen = board.fen()
+            move_no = event.get("move_no") or board.fullmove_number
+            san = event.get("san") or "unknown"
+            ev_type = event.get("type") or "event"
+            loss_cp = event.get("loss_cp")
+            loss_str = f"{loss_cp/100:.1f}" if isinstance(loss_cp, (int, float)) else "unknown"
+
+            eval_str = "unknown"
+            if self.lichess_game.scores:
+                sc = self.lichess_game.scores[-1].relative
+                if sc.is_mate():
+                    eval_str = f"mate in {sc.mate()}"
+                elif (cp := sc.score()) is not None:
+                    eval_str = f"{cp/100:+.2f}"
+
+            best_line = getattr(self.lichess_game, "best_line_san", None)
+            best_line_fen = getattr(self.lichess_game, "best_line_fen", None)
+            if best_line and best_line_fen == fen:
+                best_line_str = " ".join(best_line)
+            else:
+                best_line_str = "unknown"
+
+            ctx = (
+                f"[Game context: correspondence game, move {move_no}, last move {san}, "
+                f"event {ev_type}, loss {loss_str} pawns, eval {eval_str}, "
+                f"best line: {best_line_str}, FEN: {fen}. "
+                f"Use ONLY this position and the provided best line; do NOT invent pieces, squares, "
+                f"forced mates, tactics or moves that are not in the FEN or best line. "
+                f"Stay in character, never repeat the user's words.]"
+            )
+            lang = self._lang_hint()
+            system_prompt = LLM_SYSTEM_PROMPT + "\n" + ctx + f"\nReply language: {lang}."
+            user_text = f"Comment on the player's {ev_type} at move {move_no} ({san})."
+
+            reply = await self.api.query_gemini(
+                user_text,
+                system_prompt,
+                max_tokens=1024,
+                timeout_sec=20.0,
+                max_chars=135,
+            )
+            if not reply:
+                reply = await self.api.query_llm(
+                    user_text,
+                    system_prompt,
+                    max_tokens=120,
+                    timeout_sec=12.0,
+                    max_chars=135,
+                )
+            if reply:
+                if reply.strip().upper().startswith("BLOCK"):
+                    reply = None
+                elif BLOCKED_RE.search(reply) or BAD_REPLY_RE.search(reply):
+                    reply = None
+
+            if reply:
+                await self.api.send_chat_message(self.game_info.id_, room, reply[:135])
+            else:
+                await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
+        except Exception as e:
+            print(f"Correspondence comment error: {e!r}")
             await self.api.send_chat_message(self.game_info.id_, room, fallback[:135])
 
     
 
+    @staticmethod
+    def _parse_json_comments(raw: str) -> dict[str, str]:
+        s = raw.strip()
+        if s.startswith("```"):
+            s = re.sub(r"^```[a-zA-Z]*\s*", "", s)
+            s = re.sub(r"\s*```$", "", s)
+        candidates = [s]
+        l = s.find("{")
+        r = s.rfind("}")
+        if l != -1 and r > l:
+            candidates.append(s[l:r + 1])
+        for cand in candidates:
+            try:
+                data = json.loads(cand)
+                if isinstance(data, dict):
+                    return {str(k): str(v) for k, v in data.items()}
+            except Exception:
+                continue
+        return {}
+
+    async def _request_move_comments(
+        self, batch: list[dict[str, Any]], lang: str, use_gemini: bool
+    ) -> dict[str, str]:
+        lines = []
+        for rec in batch:
+            lines.append(
+                f"{rec['ply']}. {rec['mover']} ({rec['side']}): {rec['san']} [{rec['reason']}]"
+            )
+
+        user_text = "Moves to comment:\n" + "\n".join(lines)
+        system_prompt = (
+            "You are MrCoachBot, a sarcastic but accurate chess coach writing comments for a Lichess Study. "
+            "For EVERY move listed, write exactly one short comment (max 120 chars). "
+            "Return ONLY a valid JSON object mapping ply number as string to comment string, "
+            'for example {"1": "...", "2": "..."}. No markdown, no extra text. '
+            "Use ONLY the provided moves and reasons; do NOT invent pieces, captures, checks, mates, or tactics. "
+            "NEVER mention politics, politicians, war, countries, religion, ethnicity, or slurs. "
+            f"Reply language: {lang}."
+        )
+
+        if use_gemini:
+            reply = await self.api.query_gemini(
+                user_text,
+                system_prompt,
+                max_tokens=4096,
+                timeout_sec=45.0,
+                max_chars=None,
+            )
+        else:
+            reply = await self.api.query_llm(
+                user_text,
+                system_prompt,
+                max_tokens=1200,
+                timeout_sec=30.0,
+                max_chars=None,
+            )
+
+        if not reply or reply.strip().upper().startswith("BLOCK"):
+            return {}
+        return self._parse_json_comments(reply)
+
+    async def generate_all_move_comments(self) -> None:
+        records = self.lichess_game.build_move_records()
+        if not records:
+            return
+
+        # базовый fallback для каждого хода (без LLM)
+        for rec in records:
+            ply = rec["ply"]
+            if ply not in self.lichess_game.comments_history:
+                prefix = "Bot" if rec["is_bot"] else rec["mover"]
+                self.lichess_game.comments_history[ply] = (
+                    f"{prefix} played {rec['san']} ({rec['reason']})."
+                )
+
+        lang = self._lang_hint()
+        batch_size = 20
+
+        for start in range(0, len(records), batch_size):
+            batch = records[start:start + batch_size]
+            gemini_map = await self._request_move_comments(batch, lang, use_gemini=True)
+            if not gemini_map:
+                # локальную Ollama на все ходы не гоняем — остаются базовые/ключевые комментарии
+                continue
+
+            for ply_str, comment in gemini_map.items():
+                try:
+                    ply = int(ply_str)
+                except ValueError:
+                    continue
+                c = comment.strip()
+                if not c or c.upper().startswith("BLOCK"):
+                    continue
+                if BLOCKED_RE.search(c) or BAD_REPLY_RE.search(c):
+                    continue
+
+                old = self.lichess_game.comments_history.get(ply, "")
+                if old and any(k in old for k in ("Blunder", "Mistake", "Inaccuracy", "Brilliant", "Great")):
+                    if len(old) < 220:
+                        self.lichess_game.comments_history[ply] = f"{old} {c}"[:300]
+                else:
+                    self.lichess_game.comments_history[ply] = c[:220]
+    
     async def generate_study_summary(self, game_result: str) -> str:
         acc = self.lichess_game.player_accuracy
         acc_line = f"🎯 Accuracy: {acc}%\n" if acc is not None else ""
@@ -544,14 +720,21 @@ class Chatter:
 
             system_prompt = STUDY_SYSTEM_PROMPT + f"\nReply language: {self._lang_hint()}."
 
-            reply = await self.api.query_llm(
+            reply = await self.api.query_gemini(
                 facts,
                 system_prompt,
-                max_tokens=200,
-                timeout_sec=20.0,
+                max_tokens=2048,
+                timeout_sec=25.0,
                 max_chars=380,
             )
-
+            if not reply:
+                reply = await self.api.query_llm(
+                    facts,
+                    system_prompt,
+                    max_tokens=200,
+                    timeout_sec=20.0,
+                    max_chars=380,
+                )
             if reply:
                 upper = reply.strip().upper()
                 if (
