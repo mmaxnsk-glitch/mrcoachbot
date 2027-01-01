@@ -63,7 +63,7 @@ class API:
         history: list[dict[str, str]] | None = None,
         max_tokens: int = 60,
         timeout_sec: float = 12.0,
-        max_chars: int = 135,
+        max_chars: int | None = 135,
     ) -> str | None:
         messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         if history:
@@ -86,9 +86,59 @@ class API:
                 response.raise_for_status()
                 data = await response.json()
                 content = data["choices"][0]["message"]["content"].strip()
-                return content[:max_chars] if content else None
+                if not content:
+                    return None
+                return content[:max_chars] if max_chars is not None else content
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, IndexError, json.JSONDecodeError) as e:
             print(f"LLM error: {e}")
+            return None
+    
+    async def query_gemini(
+        self,
+        user_text: str,
+        system_prompt: str,
+        history: list[dict[str, str]] | None = None,
+        max_tokens: int = 2048,
+        timeout_sec: float = 30.0,
+        max_chars: int | None = 380,
+    ) -> str | None:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            print("Gemini: GEMINI_API_KEY not set, skipping.")
+            return None
+
+        model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        if history:
+            messages.extend(history[-6:])
+        messages.append({"role": "user", "content": user_text})
+
+        try:
+            async with self.external_session.post(
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json={
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": 0.45,
+                },
+                timeout=aiohttp.ClientTimeout(total=timeout_sec),
+            ) as response:
+                if response.status != 200:
+                    error_text = await response.text()
+                    print(f"Gemini HTTP {response.status}: {error_text[:300]}")
+                    return None
+                data = await response.json()
+                message = data["choices"][0]["message"]
+                content = (message.get("content") or "").strip()
+                if not content:
+                    print("Gemini: empty content (thinking may have used max_tokens).")
+                    return None
+                return content[:max_chars] if max_chars is not None else content
+        except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, IndexError, json.JSONDecodeError) as e:
+            print(f"Gemini error: {e}")
             return None
     
     async def __aenter__(self) -> "API":
