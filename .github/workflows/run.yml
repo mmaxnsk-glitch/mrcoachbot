@@ -185,7 +185,7 @@ jobs:
         env:
           PM_TWINK_TOKEN: ${{ secrets.TWINK_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: gemini-2.5-flash
+          GEMINI_MODEL: gemini-3.5-flash-lite
         run: |
           # timeout 345m заставит бота умереть через 5ч 45мин, чтобы успеть запустить новый
           MODE="${{ github.event.inputs.mode }}"
