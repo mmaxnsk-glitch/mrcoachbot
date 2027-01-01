@@ -107,7 +107,7 @@ class API:
             print("Gemini: GEMINI_API_KEY not set, skipping.")
             return None
 
-        model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
         messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         if history:
